@@ -268,6 +268,7 @@
       "none": "Nenhum",
       "drawing": "Desenho com as medidas escolhidas",
       "addToCart": "Adicionar ao carrinho",
+      "previewNoCart": "Pré-visualização: não se adiciona ao carrinho",
       "error": "Não foi possível calcular o preço. Tente de novo.",
       "rateLimited": "Demasiados pedidos seguidos. Aguarde um minuto e tente de novo.",
       "adding": "A adicionar…",

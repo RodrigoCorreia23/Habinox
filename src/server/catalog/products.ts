@@ -26,7 +26,19 @@ import {
 } from "@/db/schema";
 import type { LocalizedText } from "@/lib/localized";
 import { copyCostOverrides } from "./cost-overrides";
-import { suggestVarName } from "@/lib/options";
+import {
+  conditionsSchema,
+  isSystemMeasure,
+  isSystemVar,
+  measureUsage,
+  type Rule,
+  ruleSchema,
+  SYSTEM_MEASURE_REMOVE,
+  SYSTEM_VARS,
+  type SystemVar,
+  suggestVarName,
+  systemMeasureChangeError,
+} from "@/lib/options";
 import { SLUG_PATTERN } from "@/lib/slug";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -322,7 +334,10 @@ async function checkProduct(
 export async function createProduct(
   input: ProductInput,
   userId: string,
+  /** «Leva largura e altura?»: sim cria logo as medidas de sistema L e H. */
+  options: { hasMeasures?: boolean } = {},
 ): Promise<Result<keyof ProductInput>> {
+  const hasMeasures = options.hasMeasures ?? true;
   const error = await checkProduct(null, input);
   if (error) return error;
   const id = await db.transaction(async (tx) => {
@@ -335,9 +350,11 @@ export async function createProduct(
         description: input.description ? { pt: input.description } : null,
       })
       .returning({ id: products.id });
-    await tx
+    const [version] = await tx
       .insert(productVersions)
-      .values({ productId: product!.id, version: 1, createdBy: userId });
+      .values({ productId: product!.id, version: 1, hasMeasures, createdBy: userId })
+      .returning({ id: productVersions.id });
+    if (hasMeasures) await ensureSystemMeasures(tx, version!.id, product!.id);
     return product!.id;
   });
   return { ok: true, id };
@@ -398,7 +415,7 @@ export async function editableVersion(tx: Tx | typeof db, versionId: string) {
 
 /**
  * Cria um rascunho novo copiado de uma versão (normalmente a publicada).
- * Copia opções, valores permitidos, regras do produto, variáveis e linhas.
+ * Copia «leva medidas», opções, valores permitidos, regras do produto, variáveis e linhas.
  */
 export async function createDraftFrom(fromVersionId: string, userId: string): Promise<string> {
   return db.transaction(async (tx) => {
@@ -428,6 +445,7 @@ export async function createDraftFrom(fromVersionId: string, userId: string): Pr
         productId: from.productId,
         version: (last ?? 0) + 1,
         consumablesRate: from.consumablesRate,
+        hasMeasures: from.hasMeasures,
         createdBy: userId,
       })
       .returning({ id: productVersions.id });
@@ -555,6 +573,16 @@ export async function addOptionToVersion(versionId: string, optionId: string): P
         and(eq(productOptions.productVersionId, versionId), eq(productOptions.optionId, optionId)),
       );
     if (taken) return { ok: false, message: "O produto já usa esta opção" };
+    // Duas opções com a mesma chave colidem na configuração e no preço (values[chave]).
+    const [clash] = await tx
+      .select({ id: productOptions.id })
+      .from(productOptions)
+      .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+      .where(
+        and(eq(productOptions.productVersionId, versionId), eq(optionDefinitions.key, option.key)),
+      );
+    if (clash)
+      return { ok: false, message: `O produto já tem outra opção com a chave «${option.key}»` };
 
     const [{ last } = { last: null }] = await tx
       .select({ last: max(productOptions.position) })
@@ -568,7 +596,11 @@ export async function addOptionToVersion(versionId: string, optionId: string): P
         .from(productOptions)
         .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
         .where(eq(productOptions.productVersionId, versionId));
-      const taken = others.flatMap((row) => (row.var ? [row.var, row.key] : [row.key]));
+      // L e H são do sistema: uma medida da biblioteca nunca fica com elas.
+      const taken = [
+        ...SYSTEM_VARS,
+        ...others.flatMap((row) => (row.var ? [row.var, row.key] : [row.key])),
+      ];
       varName = suggestVarName(option.name.pt, taken);
     }
     const [created] = await tx
@@ -600,6 +632,8 @@ export async function addOptionToVersion(versionId: string, optionId: string): P
         );
       }
     }
+    // Medidas sempre antes das escolhas (as cores precisam do m²).
+    await normalizeOptionOrder(tx, versionId);
     return { ok: true, id: created!.id };
   });
 }
@@ -644,6 +678,11 @@ export async function updateVersionOption(
       return { ok: false, message: "Esta versão já não se pode editar" };
     }
     const varName = input.var === "" ? null : input.var;
+    const systemError = systemMeasureChangeError(
+      { type: row.option.type, var: row.productOption.var },
+      { var: varName, required: input.required },
+    );
+    if (systemError) return { ok: false, field: "var", message: systemError };
     if (varName) {
       const [clash] = await tx
         .select({ id: productOptions.id })
@@ -741,6 +780,8 @@ export async function moveVersionOption(
     for (const [position, sibling] of ordered.entries()) {
       await tx.update(productOptions).set({ position }).where(eq(productOptions.id, sibling.id));
     }
+    // Uma escolha nunca passa à frente das medidas (as cores precisam do m²).
+    await normalizeOptionOrder(tx, row.productVersionId);
     return { ok: true, id: productOptionId };
   });
 }
@@ -748,13 +789,19 @@ export async function moveVersionOption(
 export async function removeVersionOption(productOptionId: string): Promise<Result> {
   return db.transaction(async (tx) => {
     const [row] = await tx
-      .select()
+      .select({
+        productVersionId: productOptions.productVersionId,
+        var: productOptions.var,
+        type: optionDefinitions.type,
+      })
       .from(productOptions)
+      .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
       .where(eq(productOptions.id, productOptionId));
     if (!row) return { ok: false, message: "Opção do produto não encontrada" };
     if (!(await editableVersion(tx, row.productVersionId))) {
       return { ok: false, message: "Esta versão já não se pode editar" };
     }
+    if (isSystemMeasure(row)) return { ok: false, message: SYSTEM_MEASURE_REMOVE };
     await tx.delete(productOptions).where(eq(productOptions.id, productOptionId));
     return { ok: true, id: productOptionId };
   });
@@ -776,4 +823,329 @@ async function copyTranslationStates(
     select field, ${toId}, locale, source_hash, origin from translation_states
     where field = ${field} and row_id = ${fromId}
     on conflict do nothing`);
+}
+
+// ── Assistente: largura e altura do sistema, opções da biblioteca ───────────
+
+/** As medidas de sistema: o Bruno não as cria, não as apaga, não lhes muda o nome. */
+export const SYSTEM_MEASURES = [
+  { var: "L", key: "largura", name: "Largura" },
+  { var: "H", key: "altura", name: "Altura" },
+] as const;
+
+export { isSystemVar, type SystemVar };
+
+const MEASURE_TYPES = new Set(["dimension", "number"]);
+
+/**
+ * Ordem das opções na loja: largura, altura, outras medidas e só depois as
+ * escolhas (as cores precisam do m²). Dentro de cada grupo mantém a ordem que tinham.
+ */
+export async function normalizeOptionOrder(tx: Tx, versionId: string) {
+  const rows = await tx
+    .select({ id: productOptions.id, var: productOptions.var, type: optionDefinitions.type })
+    .from(productOptions)
+    .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+    .where(eq(productOptions.productVersionId, versionId))
+    .orderBy(asc(productOptions.position));
+  const rank = (row: (typeof rows)[number]) =>
+    row.type === "dimension" && row.var === "L"
+      ? 0
+      : row.type === "dimension" && row.var === "H"
+        ? 1
+        : MEASURE_TYPES.has(row.type)
+          ? 2
+          : 3;
+  // sort é estável: dentro do mesmo grupo fica a ordem de antes.
+  const ordered = [...rows].sort((a, b) => rank(a) - rank(b));
+  for (const [position, row] of ordered.entries()) {
+    await tx.update(productOptions).set({ position }).where(eq(productOptions.id, row.id));
+  }
+}
+
+/**
+ * Garante a largura (L) e a altura (H) da versão, obrigatórias e em mm. Reaproveita
+ * as divisões do produto que já existiam (ex.: depois de «não leva» → «leva»), por
+ * isso as chaves não mudam. Idempotente.
+ */
+export async function ensureSystemMeasures(tx: Tx, versionId: string, productId: string) {
+  const current = await tx
+    .select({ productOption: productOptions, option: optionDefinitions })
+    .from(productOptions)
+    .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+    .where(eq(productOptions.productVersionId, versionId));
+  for (const measure of SYSTEM_MEASURES) {
+    // Só uma dimensão do próprio produto serve de L/H: uma da biblioteca mudaria de
+    // nome em Opções para todos os produtos.
+    const existing = current.find(
+      (row) =>
+        row.option.type === "dimension" &&
+        row.option.productId === productId &&
+        row.productOption.var === measure.var,
+    );
+    if (existing) {
+      if (!existing.productOption.required)
+        await tx
+          .update(productOptions)
+          .set({ required: true })
+          .where(eq(productOptions.id, existing.productOption.id));
+      continue;
+    }
+    // Outra opção com a letra (ex.: vinda do Avançado) perde-a: L e H são do sistema.
+    const holder = current.find((row) => row.productOption.var === measure.var);
+    if (holder)
+      await tx
+        .update(productOptions)
+        .set({ var: null })
+        .where(eq(productOptions.id, holder.productOption.id));
+    const [owned] = await tx
+      .select({ id: optionDefinitions.id })
+      .from(optionDefinitions)
+      .where(
+        and(
+          eq(optionDefinitions.productId, productId),
+          eq(optionDefinitions.key, measure.key),
+          eq(optionDefinitions.type, "dimension"),
+        ),
+      );
+    let optionId = owned?.id;
+    if (!optionId) {
+      // Outra divisão do produto já com a chave (ex.: uma escolha «largura»): chave livre.
+      const keys = await tx
+        .select({ key: optionDefinitions.key })
+        .from(optionDefinitions)
+        .where(eq(optionDefinitions.productId, productId));
+      // …nem igual à de uma opção da biblioteca já na versão (as chaves colidiriam).
+      const taken = new Set([...keys, ...current.map((row) => row.option)].map((row) => row.key));
+      let key: string = measure.key;
+      for (let n = 2; taken.has(key); n++) key = `${measure.key}_${n}`;
+      const [created] = await tx
+        .insert(optionDefinitions)
+        .values({
+          key,
+          name: { pt: measure.name } satisfies LocalizedText,
+          type: "dimension",
+          unit: "mm",
+          productId,
+        })
+        .returning({ id: optionDefinitions.id });
+      optionId = created!.id;
+    }
+    if (current.some((row) => row.option.id === optionId)) {
+      // A divisão já está na versão sem a letra: devolve-lha.
+      await tx
+        .update(productOptions)
+        .set({ var: measure.var, required: true })
+        .where(
+          and(
+            eq(productOptions.productVersionId, versionId),
+            eq(productOptions.optionId, optionId),
+          ),
+        );
+      continue;
+    }
+    await tx.insert(productOptions).values({
+      productVersionId: versionId,
+      optionId,
+      position: 1000,
+      required: true,
+      var: measure.var,
+      step: 10,
+    });
+  }
+  await normalizeOptionOrder(tx, versionId);
+}
+
+/**
+ * «Leva largura e altura?». Sim: cria (ou repõe) L e H. Não: tira-as, mas só se
+ * nada contar com elas: linhas do assistente por m², largura, altura ou
+ * perímetro, contas do Avançado, variáveis ou regras (o preço mudaria ou a
+ * fórmula partia sem ninguém dar por isso). Os limites perdem-se (o ecrã pede
+ * confirmação).
+ */
+export async function setHasMeasures(versionId: string, hasMeasures: boolean): Promise<Result> {
+  return db.transaction(async (tx) => {
+    const version = await editableVersion(tx, versionId);
+    if (!version) return { ok: false, message: "Esta versão já não se pode editar" };
+    if (hasMeasures) {
+      await tx
+        .update(productVersions)
+        .set({ hasMeasures })
+        .where(eq(productVersions.id, versionId));
+      await ensureSystemMeasures(tx, versionId, version.productId);
+      return { ok: true, id: versionId };
+    }
+    const lines = await tx
+      .select({ label: formulaLines.label, builder: formulaLines.builder })
+      .from(formulaLines)
+      .where(eq(formulaLines.productVersionId, versionId));
+    const sized = lines.filter((line) => line.builder && line.builder.basis !== "one");
+    if (sized.length > 0) {
+      const names = sized.map((line) => `«${line.label}»`).join(", ");
+      return {
+        ok: false,
+        message: `Estas linhas contam pelo tamanho: ${names}. Mude-as para «uma vez» (passos 2 e 3) antes de tirar a largura e a altura.`,
+      };
+    }
+    const system = await tx
+      .select({ id: productOptions.id, var: productOptions.var, key: optionDefinitions.key })
+      .from(productOptions)
+      .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+      .where(
+        and(
+          eq(productOptions.productVersionId, versionId),
+          eq(optionDefinitions.type, "dimension"),
+          inArray(productOptions.var, ["L", "H"]),
+        ),
+      );
+    // Contas do Avançado, variáveis e regras que leem a largura ou a altura partiam-se.
+    if (system.length > 0) {
+      // Em sequência: as consultas partilham a ligação da transação.
+      const allLines = await tx
+        .select({
+          label: formulaLines.label,
+          quantityExpr: formulaLines.quantityExpr,
+          conditions: formulaLines.conditions,
+        })
+        .from(formulaLines)
+        .where(eq(formulaLines.productVersionId, versionId));
+      const variables = await tx
+        .select({ name: formulaVariables.name, expr: formulaVariables.expr })
+        .from(formulaVariables)
+        .where(eq(formulaVariables.productVersionId, versionId));
+      const rules = await tx
+        .select({ conditions: optionRules.conditions, effect: optionRules.effect })
+        .from(optionRules)
+        .where(eq(optionRules.productVersionId, versionId))
+        .orderBy(asc(optionRules.position));
+      const used = measureUsage({
+        names: system.flatMap((row) => [row.var!, row.key]),
+        lines: allLines.map((line) => ({
+          ...line,
+          conditions: conditionsSchema.safeParse(line.conditions).data ?? [],
+        })),
+        variables,
+        rules: rules.flatMap((rule): Rule[] => {
+          const parsed = ruleSchema.safeParse(rule);
+          return parsed.success ? [parsed.data] : [];
+        }),
+      });
+      if (used.length > 0) {
+        return {
+          ok: false,
+          message: `A largura ou a altura ainda se usam em: ${used.join(", ")}. Tire-as daí (Avançado) antes de dizer que o produto não as leva.`,
+        };
+      }
+    }
+    if (system.length > 0)
+      await tx.delete(productOptions).where(
+        inArray(
+          productOptions.id,
+          system.map((row) => row.id),
+        ),
+      );
+    await tx.update(productVersions).set({ hasMeasures }).where(eq(productVersions.id, versionId));
+    await normalizeOptionOrder(tx, versionId);
+    return { ok: true, id: versionId };
+  });
+}
+
+/**
+ * Passo «Cores e opções»: junta ao produto uma opção de escolha ou sim/não da
+ * biblioteca, com todos os valores oferecidos e o primeiro escolhido. Fica
+ * depois das medidas.
+ */
+export async function attachLibraryOption(versionId: string, optionId: string): Promise<Result> {
+  const [option] = await db
+    .select()
+    .from(optionDefinitions)
+    .where(and(eq(optionDefinitions.id, optionId), isNull(optionDefinitions.archivedAt)));
+  if (!option || option.productId !== null)
+    return { ok: false, message: "Opção da biblioteca não encontrada" };
+  if (option.type !== "choice" && option.type !== "boolean")
+    return { ok: false, message: "Aqui só entram escolhas e opções sim/não" };
+  // A chave repetida e a ordem (medidas à frente) tratam-se em addOptionToVersion.
+  return addOptionToVersion(versionId, optionId);
+}
+
+/**
+ * Que valores da opção o produto oferece e qual vem escolhido. Mantém o resto
+ * (obrigatória, limites). Sem «vem escolhido» válido, fica o primeiro oferecido.
+ */
+export async function setOfferedValues(
+  versionId: string,
+  productOptionId: string,
+  allowed: string[],
+  defaultValueId: string | null,
+): Promise<Result> {
+  const [row] = await db
+    .select({ productOption: productOptions, option: optionDefinitions })
+    .from(productOptions)
+    .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+    .where(
+      and(eq(productOptions.id, productOptionId), eq(productOptions.productVersionId, versionId)),
+    );
+  if (!row) return { ok: false, message: "Opção do produto não encontrada" };
+  if (row.option.type !== "choice")
+    return { ok: false, message: "Só as escolhas têm valores para oferecer" };
+  if (allowed.length === 0)
+    return { ok: false, message: "Ofereça pelo menos um valor (ou retire a opção do produto)" };
+  let chosen = defaultValueId && allowed.includes(defaultValueId) ? defaultValueId : null;
+  if (!chosen) {
+    const [first] = await db
+      .select({ id: optionValues.id })
+      .from(optionValues)
+      .where(and(eq(optionValues.optionId, row.option.id), inArray(optionValues.id, allowed)))
+      .orderBy(asc(optionValues.position))
+      .limit(1);
+    chosen = first?.id ?? null;
+  }
+  const result = await updateVersionOption(productOptionId, {
+    var: row.productOption.var ?? "",
+    required: row.productOption.required,
+    min: null,
+    max: null,
+    step: null,
+    allowed,
+    defaultValueId: chosen,
+  });
+  return result.ok ? result : { ok: false, message: result.message };
+}
+
+/** Sobe ou desce uma escolha entre as escolhas (as medidas ficam sempre à frente). */
+export async function moveChoiceOption(
+  versionId: string,
+  productOptionId: string,
+  direction: -1 | 1,
+): Promise<Result> {
+  return db.transaction(async (tx) => {
+    if (!(await editableVersion(tx, versionId)))
+      return { ok: false, message: "Esta versão já não se pode editar" };
+    await normalizeOptionOrder(tx, versionId);
+    const rows = await tx
+      .select({
+        id: productOptions.id,
+        position: productOptions.position,
+        type: optionDefinitions.type,
+      })
+      .from(productOptions)
+      .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
+      .where(eq(productOptions.productVersionId, versionId))
+      .orderBy(asc(productOptions.position));
+    const choices = rows.filter((row) => !MEASURE_TYPES.has(row.type));
+    const index = choices.findIndex((row) => row.id === productOptionId);
+    const other = choices[index + direction];
+    if (index < 0) return { ok: false, message: "Opção do produto não encontrada" };
+    if (!other) return { ok: true, id: productOptionId };
+    const mine = choices[index]!;
+    await tx
+      .update(productOptions)
+      .set({ position: other.position })
+      .where(eq(productOptions.id, mine.id));
+    await tx
+      .update(productOptions)
+      .set({ position: mine.position })
+      .where(eq(productOptions.id, other.id));
+    return { ok: true, id: productOptionId };
+  });
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { log } from "@/lib/log";
 import { parseParams } from "@/lib/options";
+import { valuePriceSchema } from "@/lib/pricing/option-cost";
 import { setFlash } from "@/server/admin/flash";
 import { requireAdmin } from "@/server/auth/session";
 import { addOptionToVersion, getProduct } from "@/server/catalog/products";
@@ -50,6 +51,7 @@ function optionFields(formData: FormData) {
     unit: formData.get("unit") || null,
     display: formData.get("display") || null,
     helpText: formData.get("helpText") ?? "",
+    margin: formData.get("margin") ?? undefined,
   };
 }
 
@@ -164,6 +166,20 @@ export async function archiveOptionAction(id: string, archived: boolean): Promis
   return { ok: true, message };
 }
 
+/** Lê os campos do bloco «Preço» de um valor; o custo vem em JSON (`TierTable` + valor sem medidas). */
+function readPriceBlock(formData: FormData): unknown {
+  const mode = formData.get("priceMode") ?? "none";
+  if (mode === "area") {
+    try {
+      return { mode, cost: JSON.parse(String(formData.get("cost") ?? "")) };
+    } catch {
+      return { mode, cost: null };
+    }
+  }
+  if (mode === "erp") return { mode, materialId: formData.get("materialId") || undefined };
+  return { mode };
+}
+
 export async function saveValueAction(
   optionId: string,
   valueId: string | null,
@@ -177,6 +193,15 @@ export async function saveValueAction(
   const params = parseParams(String(formData.get("params") ?? ""));
   if (!params.ok) return { ok: false, fieldErrors: { params: params.message } };
 
+  // O bloco «Preço»: sem custo extra, escalões de m² (JSON) ou artigo do ERP.
+  // Sem o bloco (o «Novo valor» só com o nome), o valor nasce sem custo extra.
+  const price = valuePriceSchema.safeParse(readPriceBlock(formData));
+  if (!price.success) {
+    const issue = price.error.issues[0]!;
+    const field = issue.path[0] === "materialId" ? "materialId" : "cost";
+    return { ok: false, fieldErrors: { [field]: issue.message } };
+  }
+
   const parsed = valueInputSchema.safeParse({
     label: formData.get("label"),
     key: formData.get("key") ?? "",
@@ -184,7 +209,8 @@ export async function saveValueAction(
     params: params.params,
     ralCode: formData.get("ralCode") ?? "",
     swatchHex: formData.get("swatchHex") ?? "",
-    materialId: formData.get("materialId") || null,
+    materialId: price.data.materialId,
+    cost: price.data.cost,
     asksText: formData.get("asksText") === "on",
   });
   if (!parsed.success) return fieldErrors(parsed.error);

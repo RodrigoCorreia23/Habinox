@@ -22,7 +22,10 @@ import {
   listOptionUsage,
   listValueUsage,
   OPTION_TYPES,
+  valuePriceSummary,
 } from "@/server/catalog/options";
+import { fractionToPercent } from "@/lib/percent";
+import { readOptionCost } from "@/lib/pricing/option-cost";
 import type { OptionType } from "@/lib/options";
 import {
   OptionArchiveZone,
@@ -85,18 +88,20 @@ export default async function OptionPage({
     ralCode: value.ralCode ?? "",
     swatchHex: value.swatchHex ?? "",
     materialId: value.materialId ?? "",
-    materialName: material?.name ?? null,
+    cost: value.cost === null ? null : readOptionCost(value.cost),
+    costInvalid: value.cost !== null && readOptionCost(value.cost) === null,
+    priceSummary: valuePriceSummary(value.cost, material?.name ?? null),
     asksText: value.asksText,
     usedIn: (valueUsage.get(value.id) ?? []).map((product) => product.name),
   }));
-  const materials = [
-    { value: "", label: "Nenhum" },
-    ...articles.map((article) => ({
-      value: article.id,
-      label: article.name,
-      hint: costHint(article.cost, article.unit),
-    })),
-  ];
+  const materials = articles.map((article) => ({
+    value: article.id,
+    label: article.name,
+    hint: costHint(article.cost, article.unit),
+  }));
+  // Valores com preço próprio e a opção sem margem: os produtos com ela não se publicam.
+  const marginMissing =
+    isChoice && option.margin === null && active.some(({ value }) => value.cost !== null);
 
   return (
     <PageBody>
@@ -119,7 +124,7 @@ export default async function OptionPage({
       />
 
       {/* Todas as secções da ficha acabam na mesma linha à direita (720px). */}
-      <div className="grid max-w-[720px] gap-12">
+      <div className="grid max-w-[720px] grid-cols-[minmax(0,1fr)] gap-12">
         {option.archivedAt && (
           <Notice
             tone="info"
@@ -127,6 +132,13 @@ export default async function OptionPage({
             action={<RestoreOptionButton id={option.id} name={option.name.pt} />}
           >
             Não se pode acrescentar a produtos. Os produtos que já a usam continuam iguais.
+          </Notice>
+        )}
+
+        {marginMissing && (
+          <Notice tone="warn" title="Falta a margem desta opção">
+            Há valores com preço próprio. Escreva a margem em Dados: sem ela, os produtos que
+            oferecem esta opção não se publicam.
           </Notice>
         )}
 
@@ -140,7 +152,9 @@ export default async function OptionPage({
               unit: option.unit ?? "",
               display: option.display ?? "",
               helpText: option.helpText?.pt ?? "",
+              margin: option.margin === null ? "" : fractionToPercent(option.margin),
             }}
+            marginMissing={marginMissing}
           />
         </Section>
 
@@ -187,13 +201,14 @@ export default async function OptionPage({
               />
             }
           >
-            <div className="grid gap-6">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
               <ValueList
                 optionId={option.id}
                 optionKey={option.key}
                 values={items}
                 swatches={option.display === "swatches"}
                 materials={materials}
+                optionMargin={option.margin}
                 nextPosition={(active.at(-1)?.value.position ?? -1) + 1}
               />
 

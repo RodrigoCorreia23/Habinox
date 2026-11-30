@@ -29,6 +29,7 @@ import type { Focus } from "@/lib/images";
 import type { LocalizedText } from "@/lib/localized";
 import type { Condition, RuleEffect } from "@/lib/options";
 import type { BuilderSpec } from "@/lib/pricing/builder";
+import type { OptionCost } from "@/lib/pricing/option-cost";
 import { user } from "./auth";
 import { materials } from "./materials";
 
@@ -72,10 +73,16 @@ export const optionDefinitions = pgTable(
     unit: text(),
     display: text(),
     helpText: jsonb().$type<LocalizedText>(),
+    /**
+     * Margem dos valores com preço próprio (`option_values.cost`), em fração.
+     * null = por decidir: bloqueia a publicação se algum valor oferecido tiver custo.
+     */
+    margin: margin(),
     archivedAt: archivedAt(),
     createdAt: createdAt(),
   },
   (table) => [
+    check("option_definitions_margin_not_negative", sql`${table.margin} >= 0`),
     check(
       "option_definitions_type",
       sql`${table.type} in ('dimension', 'number', 'choice', 'boolean')`,
@@ -110,6 +117,12 @@ export const optionValues = pgTable(
      * comandos" → kit do motor). Vem do ERP como os materiais, com a margem da loja.
      */
     materialId: uuid().references(() => materials.id),
+    /**
+     * Preço próprio do valor, em € de CUSTO (a margem da opção vai por cima):
+     * escalões de m² (L × H do produto) e um valor fixo para produtos sem medidas.
+     * null = sem custo extra (ex.: a cor de série).
+     */
+    cost: jsonb().$type<OptionCost>(),
     /** Pede texto ao cliente (ex.: "Outra cor RAL → qual?"). */
     asksText: boolean().notNull().default(false),
     archivedAt: archivedAt(),
@@ -174,6 +187,11 @@ export const productVersions = pgTable(
     status: text().notNull().default("draft"),
     /** Consumíveis em fração dos materiais (0.1000 = 10%). */
     consumablesRate: numeric({ precision: 5, scale: 4 }).notNull().default("0"),
+    /**
+     * O produto leva largura (L) e altura (H): o m² das opções com preço é L × H.
+     * false = sem medidas, as opções usam o seu valor fixo. Muda o preço, por isso é da versão.
+     */
+    hasMeasures: boolean().notNull().default(true),
     createdBy: uuid().references(() => user.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     validatedAt: timestamp({ withTimezone: true }),

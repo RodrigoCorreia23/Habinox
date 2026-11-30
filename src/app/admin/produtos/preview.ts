@@ -40,6 +40,10 @@ export type PreviewResult =
   | { ok: false; errors: PreviewError[] }
   | null;
 
+/** Tamanho de exemplo antes de haver limites na largura e na altura (4 × 2,5 m). */
+export const SAMPLE_WIDTH_MM = 4000;
+export const SAMPLE_HEIGHT_MM = 2500;
+
 /** O meio do intervalo, encostado ao passo («de 10 em 10 mm»). */
 function middle(min: number | null, max: number | null, step: number | null, fallback: number) {
   if (min === null && max === null) return fallback;
@@ -66,7 +70,16 @@ export function sampleInput(model: PricingModel): SampleInput {
         meta?.values.find((value) => value.isDefault)?.key ??
         (typeof preset === "string" ? preset : (option.values?.[0]?.key ?? ""));
     } else {
-      const fallback = option.type === "dimension" ? 1000 : 1;
+      // Antes de haver limites, a largura e a altura do sistema valem um tamanho de
+      // exemplo de 4 × 2,5 m (o passo das medidas vem depois dos custos).
+      const fallback =
+        option.type !== "dimension"
+          ? 1
+          : option.var === "L"
+            ? SAMPLE_WIDTH_MM
+            : option.var === "H"
+              ? SAMPLE_HEIGHT_MM
+              : 1000;
       const value =
         typeof preset === "number"
           ? preset

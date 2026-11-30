@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { Configurator } from "@/components/shop/configurator";
-import { Link } from "@/i18n/navigation";
+import { setRequestLocale } from "next-intl/server";
+import { ProductView } from "@/components/shop/product-view";
 import { getStoreProduct } from "@/server/store/catalog";
 import { getSetting } from "@/server/settings";
 
@@ -26,36 +25,15 @@ export default async function ProductPage({
   setRequestLocale(locale);
   const data = await getStoreProduct(categoria, produto, locale);
   if (!data) notFound();
-  const t = await getTranslations("Shop");
   const { days } = await getSetting("quote_validity_days");
 
   return (
-    <main className="mx-auto w-full max-w-[1440px] px-5 pt-10 pb-24 md:px-14 md:pt-14 md:pb-36">
-      <nav aria-label={t("category.breadcrumb")} className="text-night-faint font-mono text-xs">
-        <Link href="/#familias" className="hover:text-amber">
-          {t("catalog.title")}
-        </Link>
-        {" / "}
-        <Link href={`/loja/${data.category.slug}`} className="hover:text-amber">
-          {data.category.name}
-        </Link>
-      </nav>
-      <h1 className="font-display mt-6 text-[clamp(56px,7vw,80px)] leading-none">
-        {data.product.name}
-      </h1>
-      {data.product.description && (
-        <p className="text-night-muted mt-6 max-w-2xl text-base leading-relaxed md:text-lg">
-          {data.product.description}
-        </p>
-      )}
-      <div className="mt-12 md:mt-16">
-        <Configurator
-          productId={data.product.id}
-          locale={locale}
-          data={data.configurator}
-          validityDays={days}
-        />
-      </div>
-    </main>
+    <ProductView
+      locale={locale}
+      product={data.product}
+      category={data.category}
+      configurator={data.configurator}
+      validityDays={days}
+    />
   );
 }

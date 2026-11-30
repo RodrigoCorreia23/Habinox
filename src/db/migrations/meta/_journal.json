@@ -85,6 +85,13 @@
       "when": 1793909730695,
       "tag": "0011_construtor",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796040778678,
+      "tag": "0012_opcoes_com_preco",
+      "breakpoints": true
     }
   ]
 }

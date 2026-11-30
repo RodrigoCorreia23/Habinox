@@ -76,4 +76,59 @@ describe("expressões", () => {
     expect(() => parseExpression("1+".repeat(300) + "1")).toThrow("caracteres");
     expect(() => parseExpression("(".repeat(60) + "1" + ")".repeat(60))).toThrow("encadeada");
   });
+
+  describe("escaloes", () => {
+    const tiers = (x: number) => run("escaloes(x; 15; 2; 30; 5; 8)", { x });
+
+    it.each([
+      [10.2, 2],
+      [15, 2],
+      [15.05, 5],
+      [30, 5],
+      [32, 8],
+      [0, 2],
+    ])("área %d m² → %d h", (x, expected) => {
+      expect(tiers(x)).toBe(expected);
+    });
+
+    it("com vírgula decimal no primeiro argumento", () => {
+      expect(run("escaloes(10,2; 15; 2; 30; 5; 8)")).toBe(2);
+    });
+
+    it("erro de float no limite conta como o próprio limite", () => {
+      expect(tiers(14.999999999999998)).toBe(2);
+      expect(tiers(15.000000000000002)).toBe(2);
+      // 5 × 3 = 15 m² exatos, mas por float pode dar 15,000000000000002
+      expect(run("escaloes(L * H; 15; 2; 8)", { L: 0.1 * 3 * 10 * 5, H: 1 })).toBe(2);
+    });
+
+    it("portão 4 × 2,55 m conta no primeiro escalão", () => {
+      expect(run("escaloes(L * H; 15; 2; 8)", { L: 4, H: 2.55 })).toBe(2);
+    });
+
+    it("um só valor «acima» com um escalão; quantidade 0 é válida", () => {
+      expect(run("escaloes(3; 2; 0; 1)")).toBe(1);
+      expect(run("escaloes(1; 2; 0; 1)")).toBe(0);
+    });
+
+    it("os argumentos podem ser expressões e conta o primeiro que serve", () => {
+      expect(run("escaloes(2 * (L + H); L * 4; 1 + 1; 30; 5; 8)", { L: 2, H: 1 })).toBe(2);
+      // fora de ordem (o construtor recusa; aqui vale o primeiro que serve)
+      expect(run("escaloes(10; 30; 5; 15; 2; 8)")).toBe(5);
+    });
+
+    it.each(["escaloes(5; 3)", "escaloes(5)", "escaloes(5; 3; 2)", "escaloes(5; 3; 2; 1; 0)"])(
+      "recusa %j (número de argumentos)",
+      (source) => {
+        expect(() => parseExpression(source)).toThrow("Número de argumentos errado em escaloes");
+      },
+    );
+
+    it("lista as variáveis usadas", () => {
+      expect([...variablesOf(parseExpression("escaloes(L * H; 15; 2; 30; 5; 8)"))].sort()).toEqual([
+        "H",
+        "L",
+      ]);
+    });
+  });
 });

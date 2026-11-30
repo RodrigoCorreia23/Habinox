@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-const adminEmail = process.env.SEED_ADMIN_EMAIL;
-const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+import { adminEmail, adminPassword, signIn } from "./helpers";
 
 test("sem sessão, /pt/conta leva ao login sobre a cena", async ({ page }) => {
   await page.goto("/pt/conta");
@@ -25,10 +23,7 @@ test("o admin entra e chega ao backoffice", async ({ page }) => {
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/pt\?next=%2Fadmin#entrar$/);
 
-  await page.getByLabel("Email").fill(adminEmail!);
-  await page.getByLabel("Password").fill(adminPassword!);
-  await page.getByRole("button", { name: "Entrar" }).click();
-
-  await expect(page).toHaveURL(/\/admin$/);
+  // Com repetição: no dev server o primeiro login pode demorar a compilar.
+  await signIn(page, adminEmail!, adminPassword!, /\/admin$/);
   await expect(page.getByRole("heading", { name: "Painel" })).toBeVisible();
 });

@@ -268,6 +268,7 @@
       "none": "Keine",
       "drawing": "Zeichnung mit den gewählten Maßen",
       "addToCart": "In den Warenkorb",
+      "previewNoCart": "Vorschau: kann nicht in den Warenkorb",
       "error": "Der Preis konnte nicht berechnet werden. Bitte versuchen Sie es erneut.",
       "rateLimited": "Zu viele Anfragen hintereinander. Bitte warten Sie eine Minute und versuchen Sie es erneut.",
       "adding": "Wird hinzugefügt…",

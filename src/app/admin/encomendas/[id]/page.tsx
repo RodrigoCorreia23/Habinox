@@ -76,8 +76,18 @@ function orderSteps(status: OrderStatus): Step[] {
   }));
 }
 
-/** Uma linha da decomposição: «3 m · Tubo ferro 40×40», com o código do ERP no title. */
+/**
+ * Uma linha da decomposição: «3 m · Tubo ferro 40×40», com o código do ERP no title.
+ * Uma opção com preço próprio (cor…) mostra «Opção · custo 80,00 € · margem 35 %».
+ */
 function pricedLineRow(line: PricedLine, quantity = 1) {
+  if (line.kind === "option") {
+    return {
+      label: line.label,
+      detail: `${quantity > 1 ? `${quantity} × ` : ""}Opção · custo ${formatEuros(line.costCents)} · margem ${percent(line.margin)}`,
+      amountCents: line.priceCents * quantity,
+    };
+  }
   return {
     label: line.itemCode ? (
       <span title={`Código no ERP: ${line.itemCode}`}>{line.label}</span>

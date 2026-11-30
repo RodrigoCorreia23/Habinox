@@ -4,6 +4,8 @@ Desenho fechado a 2026-10-27, a partir da proposta em `docs/fase-0.md` (secção
 
 **Em resumo:** o Bruno define cada opção **uma vez**, numa biblioteca. Cada produto escolhe as opções que usa e os valores que permite, com os seus limites. As regras "se… então…" dizem que combinações existem. O preço liga-se às opções por três vias: um valor de opção pode trazer um componente com preço, pode ativar linhas da fórmula, e pode dar números às expressões.
 
+> **Atualização de 2026-11-30 (plano `docs/plano-catalogo.md`):** os valores de uma opção da biblioteca passam a ter **preço próprio** (escalões de m² em € de custo, mais um valor fixo para produtos sem medidas, com a margem da opção); a **Largura (L) e a Altura (H) são medidas do sistema**, criadas quando o produto «leva largura e altura» (`product_versions.has_measures`). Ver «Catálogo pela ordem de trabalho» na secção 2.
+
 ---
 
 ## 1. Conceitos
@@ -68,6 +70,18 @@ No backoffice, o produto monta-se pelo construtor; as expressões acima continua
 - **Margem** na própria linha (`formula_lines.margin`), escrita pelo Bruno; vazia bloqueia a publicação. Nas linhas avançadas, a margem da linha (se houver) prevalece sobre a do artigo.
 - As regras da biblioteca só se aplicam às opções da biblioteca; as divisões do produto têm as regras do próprio produto.
 
+### Catálogo pela ordem de trabalho (2026-11-30)
+
+Substitui, na interface, as divisões de escolha do construtor (o motor continua a aceitá-las e o Avançado fica igual). Plano em `docs/plano-catalogo.md`.
+
+- **Preço nos valores das opções da biblioteca.** Cada valor tem `option_values.cost` (jsonb, `null` = sem custo extra):
+  `{ bands: [{ upTo: m², cost: € }] (1 a 20, a subir, «até» inclusivo), above: €, flat: € | null }`, números em strings decimais. Os € são **custo**; a margem é a da opção (`option_definitions.margin`, `numeric(5,4)`), igual para todos os valores com custo. Margem vazia com algum valor com custo bloqueia a publicação. Um valor pode, em vez disso, apontar para um **artigo do ERP** (`material_id`, ×1, com a margem do material), como o motor.
+- **Num produto com medidas**, o custo do valor é `escaloes(L * H; até1; c1; …; acima)`; **sem medidas**, é o `flat`. Sem `flat` num produto sem medidas, a publicação fica bloqueada («A cor RAL 9016 não tem valor para produtos sem medidas»). Código puro em `src/lib/pricing/option-cost.ts` (`optionCostSchema`, `optionCostExpression`, `describeOptionCost`).
+- **Linhas sintéticas.** O `loadPricingModel` (`src/server/catalog/formula.ts`) gera, para cada valor com custo de cada escolha da versão, uma linha do tipo `option` (não gravada em `formula_lines`): condição `opção = valor`, quantidade = custo em €, item com custo unitário 1, margem da opção. O snapshot guarda a quantidade e a margem, como nas outras linhas.
+- **L e H do sistema.** «Leva largura e altura?» (`product_versions.has_measures`, guardado na versão; o snapshot regista a versão e as linhas que daí resultam) cria as dimensões Largura (`L`) e Altura (`H`) do próprio produto (`ensureSystemMeasures`). O Bruno só lhes escreve mínimo, máximo e passo: não as cria, não as apaga, não lhes muda o nome nem a letra, e nenhuma outra opção pode usar `L`/`H` ou chamar-se «Largura»/«Altura» (`src/lib/options/system-measures.ts`). Assim o m² é sempre `L * H`. Passar a «não leva» é recusado enquanto alguma conta, linha avançada ou regra usar L ou H (`src/lib/options/measure-usage.ts`).
+- **As regras de preço vivem em cada custo** (linha de material, de mão de obra, valor de opção), nunca nas medidas: o passo Medidas só tem limites.
+- **Regras da biblioteca:** sem entrada no menu desde 2026-11-30 e **a retirar**. As combinações impossíveis escrevem-se no produto (passo Rever e publicar, secção recolhida).
+
 ## 3. Regras
 
 Uma regra é `se [condições, todas] então [efeito]`. Condições sobre opções de escolha (`=`, `≠`, `é um de`), booleanas (`é sim`/`é não`) ou numéricas (`>`, `<`, `≥`, `≤`, em mm para medidas).
@@ -99,15 +113,17 @@ Os quatro efeitos são os do wireframe "Produto e opções".
 
 ```
 option_definitions  (id, key UNIQUE, name, type: dimension|number|choice|boolean,
-                     unit, display: pills|list|swatches, help_text, archived_at)
+                     unit, display: pills|list|swatches, help_text, archived_at,
+                     margin numeric(5,4) NULL)                       -- margem dos valores com preço (2026-11-30)
 option_values       (id, option_id, key, label, position, params jsonb,
-                     ral_code, swatch_hex, material_id NULL, asks_text bool, archived_at)
+                     ral_code, swatch_hex, material_id NULL, asks_text bool, archived_at,
+                     cost jsonb NULL)                                -- escalões de m² e valor sem medidas (2026-11-30)
                      UNIQUE (option_id, key)
 sectors             (id, name, hourly_rate_cents, margin)           -- serralharia, corte laser, instalação…
 
 products            (id, category_id, slug, name, model_glb_url, published_version_id)
 product_versions    (id, product_id, version, status: draft|validated|published,
-                     consumables_pct, created_by, created_at, published_at)
+                     consumables_pct, has_measures bool, created_by, created_at, published_at)
 product_options     (id, product_version_id, option_id, position, var, required,
                      min, max, step, default jsonb)                 -- min/max/step em mm nas medidas
                      UNIQUE (product_version_id, option_id), UNIQUE (product_version_id, var)

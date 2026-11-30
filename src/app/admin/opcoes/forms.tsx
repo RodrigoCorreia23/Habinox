@@ -12,12 +12,13 @@ import { Field, fieldClass, Select, textareaClass } from "@/components/admin/fie
 import { Notice } from "@/components/admin/notice";
 import { ReorderButtons } from "@/components/admin/reorder-buttons";
 import { SaveBar } from "@/components/admin/save-bar";
-import { SearchSelect, type SearchSelectOption } from "@/components/admin/search-select";
+import type { SearchSelectOption } from "@/components/admin/search-select";
 import { submitKeepingValues } from "@/components/admin/submit-keeping-values";
 import { useToast } from "@/components/admin/toaster";
 import { useDirtyForm } from "@/components/admin/use-dirty-form";
 import { Button } from "@/components/ui/button";
 import { keyFromName } from "@/lib/options";
+import type { OptionCost } from "@/lib/pricing/option-cost";
 import {
   archiveOptionAction,
   archiveValueAction,
@@ -27,6 +28,7 @@ import {
   saveValueAction,
   updateOptionAction,
 } from "./actions";
+import { PriceBlock } from "./price-block";
 
 // ── Tipos de opção ──────────────────────────────────────────────────────────
 
@@ -70,6 +72,8 @@ export interface OptionFormValues {
   unit: string;
   display: string;
   helpText: string;
+  /** Margem em % como se escreve ("35", "12,5"); vazio = por decidir. Só nas escolhas. */
+  margin?: string;
 }
 
 function PresentationFields({
@@ -266,7 +270,54 @@ const SAVE_BAR_SLOT = "barra-guardar";
  * A barra vai para o fim da página (SAVE_BAR_SLOT), para ficar presa ao fundo do
  * ecrã enquanto se mexe nos valores mais abaixo.
  */
-export function OptionEditor({ id, initial }: { id: string; initial: OptionFormValues }) {
+/** Margem da opção, em %: vai por cima do custo de cada valor com preço próprio. */
+function MarginField({
+  initial,
+  error,
+  missing,
+}: {
+  initial: string;
+  error?: string;
+  /** Há valores com preço e a margem está vazia: sem ela os produtos não se publicam. */
+  missing: boolean;
+}) {
+  return (
+    <Field
+      label="Margem (%)"
+      error={error}
+      hint={
+        missing && !error
+          ? "Falta a margem: há valores com preço próprio e, sem ela, os produtos com esta opção não se publicam."
+          : "Vai por cima do custo dos valores com preço próprio (ex.: 35 → custo 80 € dá 108 €). Os valores ligados a um artigo do ERP usam a margem do artigo."
+      }
+      className="max-w-md"
+    >
+      <input
+        name="margin"
+        defaultValue={initial}
+        inputMode="decimal"
+        autoComplete="off"
+        placeholder="Ex.: 35"
+        className={cn(
+          fieldClass,
+          "max-w-32 text-right tabular-nums",
+          missing && !error && "border-warn-line bg-warn-bg",
+        )}
+      />
+    </Field>
+  );
+}
+
+export function OptionEditor({
+  id,
+  initial,
+  marginMissing = false,
+}: {
+  id: string;
+  initial: OptionFormValues;
+  /** Valores com preço e margem vazia: realça o campo. */
+  marginMissing?: boolean;
+}) {
   const formId = "opcao-dados";
   const formRef = useRef<HTMLFormElement>(null);
   const { toast } = useToast();
@@ -320,6 +371,14 @@ export function OptionEditor({ id, initial }: { id: string; initial: OptionFormV
         </div>
 
         <PresentationFields type={initial.type} initial={initial} errors={errors} />
+
+        {initial.type === "choice" && (
+          <MarginField
+            initial={initial.margin ?? ""}
+            error={errors.margin}
+            missing={marginMissing}
+          />
+        )}
 
         <Advanced>
           <AutoKeyField
@@ -622,7 +681,16 @@ export interface ValueItem {
   ralCode: string;
   swatchHex: string;
   materialId: string;
-  materialName: string | null;
+  /** Preço próprio (escalões de m² e valor sem medidas); null = sem custo extra ou artigo. */
+  cost: OptionCost | null;
+  /**
+   * Há um preço gravado que já não passa nas regras (gravado por um script, regras
+   * mais apertadas…): o bloco abre em «Preço próprio» com um aviso, nunca em «Sem
+   * custo extra», para que guardar o nome não apague o preço sem ninguém ver.
+   */
+  costInvalid: boolean;
+  /** O preço em poucas palavras («até 10 m² 80 €…», «artigo do ERP: …»); null = sem custo extra. */
+  priceSummary: string | null;
   asksText: boolean;
   /** Produtos que oferecem este valor. */
   usedIn: string[];
@@ -634,6 +702,7 @@ function ValueEditForm({
   value,
   swatches,
   materials,
+  optionMargin,
   onSaved,
   onDirty,
 }: {
@@ -642,6 +711,7 @@ function ValueEditForm({
   value: ValueItem;
   swatches: boolean;
   materials: SearchSelectOption[];
+  optionMargin: string | null;
   onSaved: () => void;
   onDirty: (dirty: boolean) => void;
 }) {
@@ -686,31 +756,17 @@ function ValueEditForm({
             className={fieldClass}
           />
         </Field>
-        <div className="grid content-start gap-1.5 text-sm">
-          <span
-            id={`${formId}-custo`}
-            className="text-ink flex items-baseline justify-between gap-3 font-medium"
-          >
-            Custo extra deste valor
-            <span className="text-steel-light text-[13px] font-normal">opcional</span>
-          </span>
-          <SearchSelect
-            name="materialId"
-            options={materials}
-            defaultValue={value.materialId}
-            placeholder="Nenhum"
-            emptyText="Nenhum material com esse nome."
-            ariaLabel="Custo extra deste valor"
-            invalid={Boolean(errors.materialId)}
-            onValueChange={() => formProps.onChange()}
-          />
-          <span className="text-steel text-[13px]/[18px]">
-            Ex.: escolher «Motorizado» soma o custo do kit de motor ao preço.
-          </span>
-          {errors.materialId && (
-            <span className="text-danger text-[13px]/[18px]">{errors.materialId}</span>
-          )}
-        </div>
+        <PriceBlock
+          formId={formId}
+          valueLabel={value.label}
+          initialCost={value.cost}
+          costInvalid={value.costInvalid}
+          initialMaterialId={value.materialId}
+          materials={materials}
+          optionMargin={optionMargin}
+          errors={errors}
+          onChange={() => formProps.onChange()}
+        />
       </div>
 
       {swatches && (
@@ -795,13 +851,17 @@ export function ValueList({
   values,
   swatches,
   materials,
+  optionMargin,
   nextPosition,
 }: {
   optionId: string;
   optionKey: string;
   values: ValueItem[];
   swatches: boolean;
+  /** Artigos do ERP para «Artigo do ERP» no bloco «Preço». */
   materials: SearchSelectOption[];
+  /** Margem gravada da opção (fração); null = por decidir. */
+  optionMargin: string | null;
   nextPosition: number;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -819,7 +879,8 @@ export function ValueList({
   };
 
   return (
-    <div className="grid gap-4">
+    // Coluna minmax(0,1fr): os resumos longos dos preços cortam-se em vez de alargar a página.
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {values.length > 0 && (
         <ul className="bg-surface border-line divide-line-soft divide-y rounded-[2px] border">
           {values.map((value, index) => {
@@ -830,7 +891,7 @@ export function ValueList({
                 ([key, number]) => `${humanizeKey(key)} ${formatNumber(number)}`,
               ),
               ...(value.ralCode ? [value.ralCode] : []),
-              ...(value.materialName ? [`custo extra: ${value.materialName}`] : []),
+              value.priceSummary ?? "sem custo extra",
               ...(value.asksText ? ["pede texto"] : []),
             ];
             return (
@@ -901,6 +962,7 @@ export function ValueList({
                       value={value}
                       swatches={swatches}
                       materials={materials}
+                      optionMargin={optionMargin}
                       onSaved={() => {
                         setDirtyId(null);
                         setOpenId(null);
@@ -1001,7 +1063,7 @@ function NewValueRow({
         </p>
       ) : (
         <p id="novo-valor-ajuda" className="text-steel text-[13px]/[18px]">
-          Depois de acrescentar, o valor abre para os detalhes opcionais (custo extra, cor, números
+          Depois de acrescentar, o valor abre para o preço e os detalhes opcionais (cor, números
           para as contas).
         </p>
       )}

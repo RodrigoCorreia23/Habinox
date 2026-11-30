@@ -17,8 +17,14 @@ test("com menos movimento, a apresentação é um documento normal que leva à l
   await expect(
     page.getByRole("heading", { name: "Especialistas em aço inoxidável." }),
   ).toBeVisible();
-  await page.getByRole("link", { name: /Entrar na loja/ }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-route", "loja");
+  // No dev server, logo a seguir a compilar, o clique pode chegar antes da hidratação
+  // e perder-se: repete enquanto a rota não for a da loja.
+  await expect(async () => {
+    if ((await page.locator("html").getAttribute("data-route")) !== "loja") {
+      await page.getByRole("link", { name: /Entrar na loja/ }).click();
+    }
+    await expect(page.locator("html")).toHaveAttribute("data-route", "loja", { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page.getByRole("heading", { level: 1, name: /Metal feito à medida/ })).toBeVisible();
   await context.close();
 });

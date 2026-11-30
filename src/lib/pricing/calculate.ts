@@ -50,7 +50,12 @@ export interface ValueSource {
   margin: "general" | "product";
 }
 
-export type LineKind = "material" | "labour" | "external" | "component";
+/**
+ * `option` = preço próprio de um valor de opção (lib/pricing/option-cost): linha
+ * gerada, não gravada, com a quantidade em € de custo, um item a 1 € e a margem
+ * da opção. Não conta para os consumíveis (só os materiais contam).
+ */
+export type LineKind = "material" | "labour" | "external" | "component" | "option";
 
 export interface FormulaLine {
   label: string;
@@ -200,7 +205,10 @@ export function calculatePrice(input: PricingInput): PricingResult {
       errors.push({
         code: "unavailable",
         source: line.label,
-        message: "Combinação não disponível (sem artigo para o valor escolhido)",
+        message:
+          line.kind === "option"
+            ? "Este valor não tem preço para este produto"
+            : "Combinação não disponível (sem artigo para o valor escolhido)",
       });
       return;
     }

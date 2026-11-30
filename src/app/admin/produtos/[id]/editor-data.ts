@@ -85,6 +85,9 @@ export function locateProblems(input: {
     variables: model.input.variables ?? [],
     lines: model.input.lines,
   })) {
+    // Linhas geradas pelas opções com preço próprio: o checkVersion trata-as.
+    if (issue.where.kind === "line" && model.input.lines[issue.where.index]?.kind === "option")
+      continue;
     if (issue.where.kind === "variable") {
       const variable = input.variables[issue.where.index];
       add(
@@ -104,6 +107,7 @@ export function locateProblems(input: {
 
   const noMargin = new Set<string>();
   model.input.lines.forEach((line, index) => {
+    if (line.kind === "option") return;
     const id = input.lines[index]?.id;
     const href = id ? `#linha-${id}` : "#preco";
     const items = [
@@ -149,4 +153,81 @@ export function stepStatus(problems: number, done: boolean, next: boolean): Step
   if (problems > 0) return "problem";
   if (done) return "done";
   return next ? "current" : "todo";
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** O que muda da versão da loja para a que se vai publicar (para o diálogo de publicar). */
+export function versionDifferences(before: PricingModel, after: PricingModel): string[] {
+  const differences: string[] = [];
+  const beforeKeys = new Set(before.meta.map((option) => option.key));
+  const afterKeys = new Set(after.meta.map((option) => option.key));
+  const added = after.meta.filter((option) => !beforeKeys.has(option.key));
+  const removed = before.meta.filter((option) => !afterKeys.has(option.key));
+  if (added.length > 0)
+    differences.push(
+      `+${plural(added.length, "opção", "opções")}: ${added.map((option) => option.name).join(", ")}`,
+    );
+  if (removed.length > 0)
+    differences.push(
+      `−${plural(removed.length, "opção", "opções")}: ${removed.map((option) => option.name).join(", ")}`,
+    );
+  // Só as linhas gravadas; as das opções com preço próprio são geradas.
+  const saved = (model: PricingModel) =>
+    model.input.lines.filter((line) => line.kind !== "option").length;
+  if (saved(before) !== saved(after))
+    differences.push(`Linhas de custo: ${saved(before)} → ${saved(after)}`);
+  if (before.rules.length !== after.rules.length)
+    differences.push(`Regras: ${before.rules.length} → ${after.rules.length}`);
+  return differences;
+}
+
+/** «Largura 5 000 mm · Altura 2 000 mm · Preto»: o exemplo em texto. */
+export function sampleDescription(
+  options: OptionInfo[],
+  input: Record<string, string | boolean>,
+): string {
+  const mm = (value: number) =>
+    `${new Intl.NumberFormat("pt-PT", { useGrouping: "always", maximumFractionDigits: 3 }).format(value)} mm`;
+  return options
+    .map((option) => {
+      const value = input[option.key];
+      if (option.type === "dimension") return `${option.name} ${mm(Number(value))}`;
+      if (option.type === "choice")
+        return option.values.find((candidate) => candidate.key === value)?.label;
+      if (option.type === "boolean") return value === true ? option.name : null;
+      return `${option.name} ${value}`;
+    })
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Regras da biblioteca que só falam de opções deste produto. */
+export function libraryRulesFor<T extends { conditions: Condition[]; effect: Rule["effect"] }>(
+  rows: T[],
+  usedKeys: Set<string>,
+): T[] {
+  return rows.filter((row) => {
+    const keys = [
+      ...row.conditions.flatMap((condition) =>
+        "value" in condition && typeof condition.value === "object"
+          ? [condition.option, condition.value.option]
+          : [condition.option],
+      ),
+      ...("option" in row.effect ? [row.effect.option] : []),
+    ];
+    return keys.length > 0 && keys.every((key) => usedKeys.has(key));
+  });
+}
+
+/** Impressão digital do modelo de preço: muda quando opções, linhas ou custos mudam. */
+export function stampOf(model: PricingModel) {
+  const text = JSON.stringify(model.input, (_key, value) =>
+    typeof value === "bigint" ? value.toString() : value,
+  );
+  let hash = 0;
+  for (let index = 0; index < text.length; index++) {
+    hash = (hash * 31 + text.charCodeAt(index)) | 0;
+  }
+  return `${text.length}-${hash}`;
 }

@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/admin/empty-state";
 import { PageBody } from "@/components/admin/page-body";
 import { PageHeader } from "@/components/admin/page-header";
 import { Button } from "@/components/ui/button";
+import { fractionToPercent } from "@/lib/percent";
 import { requireAdmin } from "@/server/auth/session";
 import { listOptionSummaries, OPTION_TYPES } from "@/server/catalog/options";
 import { RestoreOptionButton } from "./forms";
@@ -14,7 +15,13 @@ export const metadata: Metadata = { title: "Opções · Habinox" };
 
 type Summary = Awaited<ReturnType<typeof listOptionSummaries>>[number];
 
-/** O que o cliente responde, em poucas palavras: «mm», «Sim/não», «3: Ferro, Inox…». */
+/** Quantos valores se mostram na lista antes de «e mais N». */
+const SHOWN_VALUES = 4;
+
+/**
+ * O que o cliente responde, em poucas palavras: «mm», «Sim/não» ou, nas escolhas,
+ * cada valor com o seu preço («RAL 9016 · até 10 m² 80 €; acima 120 €»).
+ */
 function ValuesSummary({ option }: { option: Summary }) {
   switch (option.type) {
     case "dimension":
@@ -27,12 +34,29 @@ function ValuesSummary({ option }: { option: Summary }) {
       if (option.values.length === 0) {
         return <span className="text-warn">Sem valores</span>;
       }
+      const rest = option.values.length - SHOWN_VALUES;
+      const marginMissing = option.margin === null && option.values.some((value) => value.hasCost);
       return (
-        <span
-          className="text-ink-soft block max-w-[40ch] truncate"
-          title={option.values.join(", ")}
-        >
-          <span className="tabular-nums">{option.values.length}</span>: {option.values.join(", ")}
+        <span className="grid max-w-[60ch] gap-0.5 text-[13px]/[18px]">
+          {option.values.slice(0, SHOWN_VALUES).map((value, index) => (
+            <span key={index} className="block truncate" title={value.price ?? undefined}>
+              <span className="text-ink">{value.label}</span>
+              <span className="text-steel"> · {value.price ?? "sem custo extra"}</span>
+            </span>
+          ))}
+          {rest > 0 && (
+            <span className="text-steel">
+              e mais <span className="tabular-nums">{rest}</span>
+            </span>
+          )}
+          {option.values.some((value) => value.hasCost) &&
+            (marginMissing ? (
+              <span className="text-warn">falta a margem da opção</span>
+            ) : (
+              <span className="text-steel">
+                margem <span className="tabular-nums">{fractionToPercent(option.margin!)} %</span>
+              </span>
+            ))}
         </span>
       );
   }
@@ -97,21 +121,16 @@ export default async function OptionsPage() {
               permitidos.
             </p>
             <p>
-              Mudar o nome ou os valores aqui muda-os em todos os produtos. As regras da biblioteca
-              (ex.: «se Material for Inox, a Cor só pode ser…») valem em todos os produtos que usem
-              as opções envolvidas.
+              Mudar o nome, os valores ou o preço de um valor aqui muda-os em todos os produtos que
+              o oferecem. O preço de cada valor (ex.: uma cor) escreve-se em € de custo, por
+              escalões de m²; a margem da opção vai por cima.
             </p>
           </>
         }
         actions={
-          <>
-            <Button asChild variant="outline">
-              <Link href="/admin/opcoes/regras">Regras da biblioteca</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/admin/opcoes/nova">Nova opção</Link>
-            </Button>
-          </>
+          <Button asChild>
+            <Link href="/admin/opcoes/nova">Nova opção</Link>
+          </Button>
         }
       />
 

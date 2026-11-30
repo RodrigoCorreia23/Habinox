@@ -13,6 +13,10 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
+  // Localmente os testes reaproveitam o dev server, que compila cada página no
+  // primeiro pedido: em paralelo o login esgotava o tempo. Em série passam; no CI
+  // (build de produção) fica o número de workers por omissão. `--workers=N` sobrepõe.
+  workers: process.env.CI ? undefined : 1,
   use: {
     baseURL: process.env.BETTER_AUTH_URL ?? `http://localhost:${port}`,
     trace: "retain-on-failure",

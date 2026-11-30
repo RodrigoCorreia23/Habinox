@@ -57,7 +57,7 @@ export function ProductForm({
 }) {
   const formId = `produto-${id ?? "novo"}`;
   const { toast } = useToast();
-  const { dirty, formProps, markClean } = useDirtyForm();
+  const { dirty, formProps, markClean } = useDirtyForm({ guardLinks: id !== null });
   const [state, action, pending] = useActionState<FormState, FormData>(
     id ? updateProductAction.bind(null, id) : createProductAction,
     null,
@@ -131,6 +131,7 @@ export function ProductForm({
           className={textareaClass}
         />
       </Field>
+      {!id && <HasMeasuresField />}
       {state?.message && !state.ok && <Notice tone="danger">{state.message}</Notice>}
       {id ? (
         <SaveBar formId={formId} dirty={dirty} pending={pending} />
@@ -145,6 +146,47 @@ export function ProductForm({
         </div>
       )}
     </form>
+  );
+}
+
+/** Texto das duas respostas a «Leva largura e altura?» (criar e passo 1). */
+export const HAS_MEASURES_CHOICES = [
+  {
+    value: "sim",
+    label: "Sim, o cliente escreve a largura e a altura",
+    detail: "Ex.: portões, guardas. O m² é sempre largura × altura.",
+  },
+  {
+    value: "nao",
+    label: "Não, é de tamanho único",
+    detail: "Ex.: caixas de correio. As cores usam o valor fixo para produtos sem medidas.",
+  },
+] as const;
+
+/** Criar produto: «Leva largura e altura?» (sim cria logo as medidas L e H). */
+function HasMeasuresField() {
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="text-ink mb-1.5 text-sm font-medium">Leva largura e altura?</legend>
+      {HAS_MEASURES_CHOICES.map((choice) => (
+        <label
+          key={choice.value}
+          className="border-line has-[:checked]:border-ink flex cursor-pointer items-start gap-3 rounded-[2px] border px-3 py-2.5"
+        >
+          <input
+            type="radio"
+            name="hasMeasures"
+            value={choice.value}
+            defaultChecked={choice.value === "sim"}
+            className="mt-1 size-4"
+          />
+          <span className="grid gap-0.5">
+            <span className="text-ink text-sm font-medium">{choice.label}</span>
+            <span className="text-steel text-[13px]">{choice.detail}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
@@ -235,10 +277,13 @@ export function ProductOptionForm({
   productId,
   productOptionId,
   initial,
+  system = false,
 }: {
   productId: string;
   productOptionId: string;
   initial: ProductOptionFormValues;
+  /** Largura ou altura do sistema: só os limites mudam (a letra e «obrigatória» ficam). */
+  system?: boolean;
 }) {
   const row = useInlineRow();
   const [state, action, pending] = useActionState<FormState, FormData>(
@@ -414,33 +459,47 @@ export function ProductOptionForm({
         </fieldset>
       )}
 
-      <label className="text-ink flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11">
-        <input
-          type="checkbox"
-          name="required"
-          defaultChecked={initial.required}
-          className="size-4"
-        />
-        O cliente tem de preencher
-      </label>
-
-      <Advanced open={Boolean(errors.var) || undefined}>
-        <Field
-          label="Nome usado nas fórmulas"
-          error={errors.var}
-          hint={`Curto ajuda nas contas (ex.: L para a largura). Vazio: usa «${initial.optionKey}».`}
-          className="max-w-xs"
-        >
+      {system ? (
+        <>
+          <input type="hidden" name="required" value="on" />
+          <input type="hidden" name="var" value={initial.var} />
+          <p className="text-steel text-[13px]">
+            Medida do sistema ({initial.var}): obrigatória, com este nome e esta letra. Tira-se no
+            passo 1 do assistente («Leva largura e altura?»).
+          </p>
+          <InlineError message={errors.var} />
+        </>
+      ) : (
+        <label className="text-ink flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11">
           <input
-            name="var"
-            defaultValue={initial.var}
-            maxLength={30}
-            autoComplete="off"
-            spellCheck={false}
-            className={`${fieldClass} font-mono`}
+            type="checkbox"
+            name="required"
+            defaultChecked={initial.required}
+            className="size-4"
           />
-        </Field>
-      </Advanced>
+          O cliente tem de preencher
+        </label>
+      )}
+
+      {!system && (
+        <Advanced open={Boolean(errors.var) || undefined}>
+          <Field
+            label="Nome usado nas fórmulas"
+            error={errors.var}
+            hint={`Curto ajuda nas contas (ex.: L para a largura). Vazio: usa «${initial.optionKey}».`}
+            className="max-w-xs"
+          >
+            <input
+              name="var"
+              defaultValue={initial.var}
+              maxLength={30}
+              autoComplete="off"
+              spellCheck={false}
+              className={`${fieldClass} font-mono`}
+            />
+          </Field>
+        </Advanced>
+      )}
 
       {state?.message && !state.ok && <Notice tone="danger">{state.message}</Notice>}
       <div className="flex items-center gap-3">

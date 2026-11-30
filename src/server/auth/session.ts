@@ -23,8 +23,8 @@ export async function requireUser(next: string, locale?: string) {
  * o proxy só faz uma verificação otimista (existência do cookie).
  * A quem não é admin devolve 404, para não revelar a existência do backoffice.
  */
-export async function requireAdmin(next = "/admin") {
-  const session = await requireUser(next);
+export async function requireAdmin(next = "/admin", locale?: string) {
+  const session = await requireUser(next, locale);
   if (session.user.role !== "admin") notFound();
   return session;
 }

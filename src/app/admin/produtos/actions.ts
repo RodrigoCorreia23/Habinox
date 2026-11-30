@@ -69,12 +69,16 @@ export async function createProductAction(
   const session = await requireAdmin(PATH);
   const parsed = productInputSchema.safeParse(productFields(formData));
   if (!parsed.success) return fromZod(parsed.error);
-  const result = await createProduct(parsed.data, session.user.id);
+  // «Leva largura e altura?»: só «nao» desliga (o que vem por omissão é «sim»).
+  const hasMeasures =
+    z.enum(["sim", "nao"]).catch("sim").parse(formData.get("hasMeasures")) === "sim";
+  const result = await createProduct(parsed.data, session.user.id, { hasMeasures });
   if (!result.ok) return fromResult(result);
-  log.info("product.created", { productId: result.id, userId: session.user.id });
+  log.info("product.created", { productId: result.id, hasMeasures, userId: session.user.id });
   translateInBackground();
   revalidatePath(PATH);
-  redirect(`${PATH}/${result.id}`);
+  // Produto novo: o assistente começa no passo 1.
+  redirect(`${PATH}/${result.id}?passo=1`);
 }
 
 export async function updateProductAction(
@@ -175,37 +179,6 @@ export async function removeOptionAction(productId: string, productOptionId: str
     result.ok ? "Opção removida do produto." : result.message,
   );
   revalidatePath(`${PATH}/${productId}`);
-}
-
-export type PublishState = { ok: boolean; message: string; problems?: string[] } | null;
-
-export async function validateVersionAction(
-  productId: string,
-  versionId: string,
-): Promise<PublishState> {
-  const session = await requireAdmin(PATH);
-  if (!uuid.safeParse(versionId).success) return { ok: false, message: "Pedido inválido" };
-  const { ok, problems } = await validateVersion(versionId);
-  if (!ok) {
-    return { ok: false, message: "Há problemas por resolver", problems: problems.blocking };
-  }
-  log.info("product.version_validated", { productId, versionId, userId: session.user.id });
-  revalidatePath(`${PATH}/${productId}`);
-  return { ok: true, message: "Validada. Já pode publicar." };
-}
-
-export async function publishVersionAction(
-  productId: string,
-  versionId: string,
-): Promise<PublishState> {
-  const session = await requireAdmin(PATH);
-  if (!uuid.safeParse(versionId).success) return { ok: false, message: "Pedido inválido" };
-  const result = await publishVersion(versionId);
-  if (!result.ok) return { ok: false, message: result.message };
-  log.info("product.version_published", { productId, versionId, userId: session.user.id });
-  revalidatePath(PATH);
-  revalidatePath(`${PATH}/${productId}`);
-  return { ok: true, message: "Publicada" };
 }
 
 /**

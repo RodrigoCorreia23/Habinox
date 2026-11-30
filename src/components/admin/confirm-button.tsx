@@ -27,6 +27,7 @@ export function ConfirmButton({
   value,
   pending = false,
   className,
+  ariaLabel,
 }: {
   label: React.ReactNode;
   question: React.ReactNode;
@@ -41,6 +42,8 @@ export function ConfirmButton({
   value?: string;
   pending?: boolean;
   className?: string;
+  /** Nome acessível do botão quando o `label` é só um ícone. */
+  ariaLabel?: string;
 }) {
   const [asking, setAsking] = useState(false);
   const confirmRef = useRef<HTMLButtonElement>(null);
@@ -114,6 +117,7 @@ export function ConfirmButton({
           size={size}
           variant={tone === "danger" ? "destructive" : "outline"}
           pending={pending}
+          aria-label={ariaLabel}
           onClick={() => setAsking(true)}
         >
           {label}

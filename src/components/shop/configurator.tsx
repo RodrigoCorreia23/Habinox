@@ -53,6 +53,9 @@ function toInput(options: ConfiguratorOption[], raw: Raw, locale: string): Recor
   return input;
 }
 
+/** Pedido do preço ao vivo: por omissão, o da loja (versão publicada). */
+export type QuoteFetcher = (input: unknown) => Promise<QuoteResult | "rate_limited" | null>;
+
 const inDisplayUnit = (
   numberFormat: Intl.NumberFormat,
   mm: number,
@@ -64,11 +67,24 @@ export function Configurator({
   locale,
   data,
   validityDays,
+  quote: fetchQuote,
+  canAddToCart = true,
+  refreshKey,
 }: {
   productId: string;
   locale: string;
   data: ConfiguratorData;
   validityDays: number;
+  /** Outro pedido de preço (ex.: a pré-visualização do rascunho, só para admin). */
+  quote?: QuoteFetcher;
+  /** false = o botão do carrinho fica desativado e nunca chama o carrinho. */
+  canAddToCart?: boolean;
+  /**
+   * Quando muda, o preço pede-se outra vez com as mesmas medidas (a pré-visualização
+   * passa um carimbo novo a cada refresh). Na loja fica undefined: uma revalidação
+   * (ex.: depois de adicionar ao carrinho) não volta a pedir o preço.
+   */
+  refreshKey?: string | number;
 }) {
   const t = useTranslations("Shop.configurator");
   const numberFormat = useMemo(() => measureFormat(intlLocale(locale)), [locale]);
@@ -77,12 +93,19 @@ export function Configurator({
   const [quote, setQuote] = useState<QuoteResult | null | "error" | "rate_limited">(null);
   const [pending, setPending] = useState(false);
   const request = useRef(0);
+  // A action ligada (.bind) chega com outra identidade a cada render do servidor:
+  // guarda-se num ref para não disparar o efeito do preço.
+  const fetchQuoteRef = useRef(fetchQuote);
+  useEffect(() => {
+    fetchQuoteRef.current = fetchQuote;
+  }, [fetchQuote]);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<AddResult | null>(null);
 
   // Escolhas que deixaram de estar disponíveis passam ao valor por omissão (com aviso).
   const { resolved, changed, input } = useMemo(() => {
-    let current = { ...raw };
+    // Opções novas (ex.: o rascunho mudou e a pré-visualização atualizou) começam no valor inicial.
+    let current = { ...initialRaw(data.options), ...raw };
     let result = resolveConfig(
       data.definitions,
       data.rules,
@@ -135,13 +158,17 @@ export function Configurator({
     const id = ++request.current;
     const timer = setTimeout(async () => {
       setPending(true);
-      const result = await quoteAction(productId, locale, JSON.parse(inputKey)).catch(() => null);
+      const parsed: unknown = JSON.parse(inputKey);
+      const fetcher = fetchQuoteRef.current;
+      const result = await (
+        fetcher ? fetcher(parsed) : quoteAction(productId, locale, parsed)
+      ).catch(() => null);
       if (id !== request.current) return;
       setQuote(result ?? "error");
       setPending(false);
     }, 250);
     return () => clearTimeout(timer);
-  }, [valid, inputKey, productId, locale]);
+  }, [valid, inputKey, productId, locale, refreshKey]);
 
   const set = (key: string, value: string | boolean) => {
     setAdded(null);
@@ -250,8 +277,9 @@ export function Configurator({
         <div className="border-night-line border-t pt-8">
           <button
             type="button"
-            disabled={!showQuote || adding}
+            disabled={!canAddToCart || !showQuote || adding}
             onClick={async () => {
+              if (!canAddToCart) return;
               setAdding(true);
               setAdded(null);
               const result = await addToCartAction(productId, locale, input, 1).catch(() => null);
@@ -260,8 +288,8 @@ export function Configurator({
             }}
             className="bg-amber text-on-amber hover:bg-amber-hover focus-visible:outline-night-text min-h-[60px] w-full px-6 text-base font-medium outline-offset-3 focus-visible:outline-2 disabled:opacity-50"
           >
-            {adding ? t("adding") : t("addToCart")}
-            {showQuote && !adding ? ` · ${money(quote.totalCents)}` : ""}
+            {!canAddToCart ? t("previewNoCart") : adding ? t("adding") : t("addToCart")}
+            {canAddToCart && showQuote && !adding ? ` · ${money(quote.totalCents)}` : ""}
           </button>
           <p role="status" className="mt-3 text-sm">
             {added?.ok ? (

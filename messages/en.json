@@ -268,6 +268,7 @@
       "none": "None",
       "drawing": "Drawing with the chosen measurements",
       "addToCart": "Add to basket",
+      "previewNoCart": "Preview: cannot be added to the basket",
       "error": "The price could not be calculated. Please try again.",
       "rateLimited": "Too many requests in a row. Wait a minute and try again.",
       "adding": "Adding…",

@@ -12,6 +12,8 @@ import {
 } from "@/db/schema";
 import type { LocalizedText } from "@/lib/localized";
 import { KEY_PATTERN, type OptionType, valueFromArticle } from "@/lib/options";
+import { percentToFraction } from "@/lib/percent";
+import { describeOptionCost, optionCostSchema, readOptionCost } from "@/lib/pricing/option-cost";
 
 export type OptionRow = typeof optionDefinitions.$inferSelect;
 export type OptionValueRow = typeof optionValues.$inferSelect;
@@ -148,24 +150,57 @@ export async function listOptionSummaries({ archived = false } = {}) {
       )
       .orderBy(asc(optionDefinitions.key)),
     db
-      .select({ optionId: optionValues.optionId, label: optionValues.label })
+      .select({
+        optionId: optionValues.optionId,
+        label: optionValues.label,
+        cost: optionValues.cost,
+        material: materials.name,
+      })
       .from(optionValues)
+      .leftJoin(materials, eq(materials.id, optionValues.materialId))
       .where(isNull(optionValues.archivedAt))
       .orderBy(asc(optionValues.position), asc(optionValues.key)),
     listOptionUsage(),
   ]);
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name.pt,
-    type: row.type as OptionType,
-    unit: row.unit,
-    values: values.filter((value) => value.optionId === row.id).map((value) => value.label.pt),
-    usedIn: usage.get(row.id) ?? [],
-  }));
+  return rows.map((row) => {
+    const own = values.filter((value) => value.optionId === row.id);
+    return {
+      id: row.id,
+      name: row.name.pt,
+      type: row.type as OptionType,
+      unit: row.unit,
+      margin: row.margin,
+      values: own.map((value) => ({
+        label: value.label.pt,
+        price: valuePriceSummary(value.cost, value.material),
+        hasCost: value.cost !== null,
+      })),
+      usedIn: usage.get(row.id) ?? [],
+    };
+  });
 }
 
+/**
+ * O preço de um valor em poucas palavras, para a lista: «até 10 m² 80 €; acima
+ * 120 €», «artigo: Motor 400 kg» ou null (sem custo extra).
+ */
+export function valuePriceSummary(cost: unknown, materialName: string | null): string | null {
+  if (cost !== null && cost !== undefined) {
+    const parsed = readOptionCost(cost);
+    return parsed ? describeOptionCost(parsed) : "preço inválido: abra o valor e corrija";
+  }
+  return materialName ? `artigo do ERP: ${materialName}` : null;
+}
+
+/**
+ * Só opções da biblioteca: as divisões de um produto (`product_id` preenchido,
+ * entre elas a largura e a altura do sistema) não se veem nem se mudam aqui.
+ */
 export async function getOption(id: string) {
-  const [option] = await db.select().from(optionDefinitions).where(eq(optionDefinitions.id, id));
+  const [option] = await db
+    .select()
+    .from(optionDefinitions)
+    .where(and(eq(optionDefinitions.id, id), isNull(optionDefinitions.productId)));
   if (!option) return null;
   const values = await db
     .select({
@@ -185,6 +220,20 @@ const key = z
   .max(40);
 const text = (max: number) => z.string().trim().max(max);
 
+/** Margem em % como o Bruno a escreve ("35", "12,5") → fração ("0.3500"); vazio = por decidir. */
+const marginInput = z
+  .string()
+  .optional()
+  .transform((value, ctx) => {
+    if (value === undefined || value.trim() === "") return null;
+    const parsed = percentToFraction(value);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: "custom", message: parsed.message });
+      return z.NEVER;
+    }
+    return parsed.fraction;
+  });
+
 export const optionInputSchema = z
   .object({
     name: text(80).min(1, "Escreva o nome"),
@@ -193,12 +242,14 @@ export const optionInputSchema = z
     unit: z.enum(["mm", "cm", "m"]).nullable(),
     display: z.enum(["pills", "list", "swatches"]).nullable(),
     helpText: text(500),
+    margin: marginInput,
   })
   .transform((input) => ({
     ...input,
-    // A unidade só faz sentido nas medidas; a apresentação só nas escolhas.
+    // A unidade só faz sentido nas medidas; a apresentação e a margem só nas escolhas.
     unit: input.type === "dimension" ? (input.unit ?? "mm") : null,
     display: input.type === "choice" ? (input.display ?? "pills") : null,
+    margin: input.type === "choice" ? input.margin : null,
   }));
 
 export type OptionInput = z.output<typeof optionInputSchema>;
@@ -230,6 +281,7 @@ export async function createOption(input: OptionInput): Promise<Result<keyof Opt
       unit: input.unit,
       display: input.display,
       helpText: input.helpText ? localized(input.helpText) : null,
+      margin: input.margin,
     })
     .returning({ id: optionDefinitions.id });
   return { ok: true, id: created!.id };
@@ -238,7 +290,7 @@ export async function createOption(input: OptionInput): Promise<Result<keyof Opt
 /** A chave e o tipo não mudam depois de criados (orçamentos e fórmulas dependem deles). */
 export async function updateOption(
   id: string,
-  input: Pick<OptionInput, "name" | "unit" | "display" | "helpText">,
+  input: Pick<OptionInput, "name" | "unit" | "display" | "helpText" | "margin">,
 ): Promise<Result> {
   const existing = await getOption(id);
   if (!existing) return { ok: false, message: "Opção não encontrada" };
@@ -250,6 +302,8 @@ export async function updateOption(
       unit: option.type === "dimension" ? input.unit : null,
       display: option.type === "choice" ? input.display : null,
       helpText: input.helpText ? { ...(option.helpText ?? {}), pt: input.helpText } : null,
+      // Só as escolhas têm valores com preço próprio.
+      margin: option.type === "choice" ? input.margin : null,
     })
     .where(eq(optionDefinitions.id, id));
   return { ok: true, id };
@@ -267,7 +321,8 @@ export async function setOptionArchived(
   const updated = await db
     .update(optionDefinitions)
     .set({ archivedAt: archived ? new Date() : null })
-    .where(eq(optionDefinitions.id, id))
+    // Só da biblioteca (as divisões de um produto saem no produto).
+    .where(and(eq(optionDefinitions.id, id), isNull(optionDefinitions.productId)))
     .returning({ id: optionDefinitions.id });
   if (updated.length === 0) return { ok: false, usedIn: [] };
   const usage = await listOptionUsage();
@@ -282,6 +337,8 @@ export const valueInputSchema = z.object({
   ralCode: text(20),
   swatchHex: z.union([z.literal(""), z.string().regex(/^#[0-9a-fA-F]{6}$/, "Cor em #RRGGBB")]),
   materialId: z.uuid().nullable(),
+  /** Preço próprio (escalões de m² e valor sem medidas); null = sem custo extra ou artigo do ERP. */
+  cost: optionCostSchema.nullable().default(null),
   asksText: z.boolean(),
 });
 
@@ -295,7 +352,7 @@ async function checkValue(
   const [option] = await db
     .select({ type: optionDefinitions.type })
     .from(optionDefinitions)
-    .where(eq(optionDefinitions.id, optionId));
+    .where(and(eq(optionDefinitions.id, optionId), isNull(optionDefinitions.productId)));
   if (!option) return { ok: false, message: "Opção não encontrada" };
   if (option.type !== "choice")
     return { ok: false, message: "Só as opções de escolha têm valores" };
@@ -331,7 +388,9 @@ function valueColumns(input: ValueInput) {
     params: input.params,
     ralCode: input.ralCode || null,
     swatchHex: input.swatchHex ? input.swatchHex.toUpperCase() : null,
-    materialId: input.materialId,
+    // As três escolhas do bloco «Preço» são exclusivas: com preço próprio, sem artigo.
+    materialId: input.cost ? null : input.materialId,
+    cost: input.cost,
     asksText: input.asksText,
   };
 }

@@ -290,3 +290,64 @@ describe("escada: variáveis calculadas", () => {
     expect(result.ok).toBe(true);
   });
 });
+
+describe("mão de obra por escalões", () => {
+  // Serralharia a 23,50 €/h: 2 h até 15 m²; 5 h até 30 m²; 8 h acima.
+  const tiered = (largura: number, altura: number) =>
+    calculatePrice({
+      options: [
+        { key: "largura", type: "dimension", var: "L", required: true },
+        { key: "altura", type: "dimension", var: "H", required: true },
+      ],
+      values: { largura, altura },
+      consumablesRate: parseDecimal("0"),
+      lines: [
+        {
+          label: "Fabrico",
+          kind: "labour",
+          quantityExpr: "escaloes(L * H; 15; 2; 30; 5; 8)",
+          unit: "h",
+          item: item("Serralharia", "23.50", "0.35"),
+        },
+      ],
+    });
+
+  it("portão 4 000 × 2 550 (10,2 m²) → 2 h", () => {
+    const result = tiered(4000, 2550);
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    // 2 h × 23,50 = 47,00 € × 1,35 = 63,45 €
+    expect(result.lines).toEqual([
+      {
+        label: "Fabrico",
+        kind: "labour",
+        unit: "h",
+        quantity: "2.00000000",
+        itemCode: "Serralharia",
+        itemName: "Serralharia",
+        unitCost: "23.50000000",
+        margin: "0.35000000",
+        costCents: 4700,
+        priceCents: 6345,
+      },
+    ]);
+    expect(result.netCents).toBe(6345);
+  });
+
+  it("15 m² exatos ainda no primeiro escalão; 15,05 m² no segundo", () => {
+    const at = (l: number, h: number) => {
+      const result = tiered(l, h);
+      if (!result.ok) throw new Error("falhou");
+      return result.lines[0]!.quantity;
+    };
+    expect(at(5000, 3000)).toBe("2.00000000");
+    expect(at(5000, 3010)).toBe("5.00000000");
+    expect(at(8000, 4000)).toBe("8.00000000");
+  });
+
+  it("portão 6 000 × 5 000 (30 m²) → 5 h", () => {
+    const result = tiered(6000, 5000);
+    if (!result.ok) throw new Error(JSON.stringify(result.errors));
+    expect(result.lines[0]?.quantity).toBe("5.00000000");
+    expect(result.lines[0]?.costCents).toBe(11750);
+  });
+});

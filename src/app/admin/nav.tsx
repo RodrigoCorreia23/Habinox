@@ -6,7 +6,6 @@ import { cn } from "cn";
 import {
   ClipboardList,
   FolderTree,
-  GitBranch,
   Languages,
   Layers,
   LayoutDashboard,
@@ -33,7 +32,7 @@ export type NavItem = {
   icon: LucideIcon;
   /** Contagem de trabalho por fazer (só aparece quando é maior do que 0). */
   countKey?: CountKey;
-  /** Subitem indentado (ex.: Regras dentro de Opções). */
+  /** Subitem indentado (hoje nenhum; «Regras» saiu do menu a 2026-11-30). */
   sub?: boolean;
 };
 
@@ -59,7 +58,6 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/admin/categorias", label: "Categorias", icon: FolderTree },
       { href: "/admin/opcoes", label: "Opções", icon: SlidersHorizontal },
-      { href: "/admin/opcoes/regras", label: "Regras", icon: GitBranch, sub: true },
       { href: "/admin/produtos", label: "Produtos", icon: Package },
     ],
   },
@@ -91,7 +89,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 const ALL_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
-/** O item ativo é o href mais longo que é prefixo do caminho (/admin/opcoes/regras → Regras). */
+/** O item ativo é o href mais longo que é prefixo do caminho (/admin/opcoes/regras → Opções). */
 export function activeNavItem(pathname: string): NavItem | undefined {
   return ALL_ITEMS.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),

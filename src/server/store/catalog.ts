@@ -6,7 +6,7 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/db/client";
-import { categories, formulaVariables, products } from "@/db/schema";
+import { categories, formulaVariables, products, productVersions } from "@/db/schema";
 import type { Focus } from "@/lib/images";
 import { type LocalizedText, localize } from "@/lib/localized";
 import { type Decimal, vatCents as vatCentsOf } from "@/lib/money";
@@ -18,7 +18,7 @@ import {
   type Rule,
 } from "@/lib/options";
 import { calculatePrice, type PricingResult } from "@/lib/pricing";
-import { loadPricingModel } from "@/server/catalog/formula";
+import { loadPricingModel, type PricingModel } from "@/server/catalog/formula";
 import { listVersionOptions } from "@/server/catalog/products";
 import { getVatRate } from "@/server/settings";
 
@@ -138,21 +138,14 @@ export interface ConfiguratorData {
   rules: Rule[];
 }
 
-export async function getStoreProduct(categorySlug: string, productSlug: string, locale: string) {
-  const [row] = await db
-    .select({ product: products, category: categories })
-    .from(products)
-    .innerJoin(categories, eq(categories.id, products.categoryId))
-    .where(
-      and(
-        eq(products.slug, productSlug),
-        eq(categories.slug, categorySlug),
-        isNull(products.archivedAt),
-        isNull(categories.archivedAt),
-      ),
-    );
-  if (!row?.product.publishedVersionId) return null;
-  const versionId = row.product.publishedVersionId;
+/**
+ * Opções, valores e regras de uma versão, prontos para o configurador (sem custos).
+ * Serve a página pública (versão publicada) e a pré-visualização (qualquer versão).
+ */
+export async function buildConfigurator(
+  versionId: string,
+  locale: string,
+): Promise<ConfiguratorData | null> {
   const model = await loadPricingModel(versionId);
   if (!model) return null;
 
@@ -185,6 +178,26 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
     }),
   );
 
+  return { options, definitions: model.input.options, rules: model.rules };
+}
+
+export async function getStoreProduct(categorySlug: string, productSlug: string, locale: string) {
+  const [row] = await db
+    .select({ product: products, category: categories })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(
+      and(
+        eq(products.slug, productSlug),
+        eq(categories.slug, categorySlug),
+        isNull(products.archivedAt),
+        isNull(categories.archivedAt),
+      ),
+    );
+  if (!row?.product.publishedVersionId) return null;
+  const configurator = await buildConfigurator(row.product.publishedVersionId, locale);
+  if (!configurator) return null;
+
   return {
     product: {
       id: row.product.id,
@@ -193,11 +206,73 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
       description: row.product.description ? localize(row.product.description, locale) : null,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
-    configurator: {
-      options,
-      definitions: model.input.options,
-      rules: model.rules,
-    } satisfies ConfiguratorData,
+    configurator,
+  };
+}
+
+/** Porque é que uma versão ainda não tem preço (null = tem tudo o que é preciso). */
+export type MissingPrice = "no-lines" | "margins" | null;
+
+function missingPrice(model: PricingModel): MissingPrice {
+  const { lines, valueComponents = {} } = model.input;
+  // As linhas `option` (preço próprio das cores…) não chegam para haver preço.
+  if (lines.every((line) => line.kind === "option")) return "no-lines";
+  const items = [
+    ...lines.flatMap((line) => [
+      ...(line.item ? [line.item] : []),
+      ...Object.values(line.itemByOption?.items ?? {}),
+    ]),
+    ...Object.values(valueComponents).flatMap((byValue) => Object.values(byValue)),
+  ];
+  return items.some((item) => item.margin === null) ? "margins" : null;
+}
+
+export interface PreviewProduct {
+  version: { id: string; number: number; status: "draft" | "published" | "old" };
+  product: { id: string; slug: string; name: string; description: string | null };
+  category: { slug: string; name: string };
+  configurator: ConfiguratorData;
+  missingPrice: MissingPrice;
+  /** Muda a cada leitura: o configurador volta a pedir o preço depois de um refresh. */
+  loadedAt: number;
+}
+
+/**
+ * Uma versão qualquer (rascunho incluído) para «Ver como o cliente». Só para a
+ * equipa: quem chama tem de ter verificado o papel de admin.
+ */
+export async function getPreviewProduct(
+  versionId: string,
+  locale: string,
+): Promise<PreviewProduct | null> {
+  const [row] = await db
+    .select({ version: productVersions, product: products, category: categories })
+    .from(productVersions)
+    .innerJoin(products, eq(products.id, productVersions.productId))
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(eq(productVersions.id, versionId));
+  if (!row) return null;
+  const model = await loadPricingModel(versionId);
+  const configurator = model ? await buildConfigurator(versionId, locale) : null;
+  if (!model || !configurator) return null;
+  const status =
+    row.product.publishedVersionId === versionId
+      ? "published"
+      : row.version.status === "published"
+        ? "old"
+        : "draft";
+  return {
+    version: { id: versionId, number: row.version.version, status },
+    product: {
+      id: row.product.id,
+      slug: row.product.slug,
+      name: localize(row.product.name, locale),
+      description: row.product.description ? localize(row.product.description, locale) : null,
+    },
+    category: { slug: row.category.slug, name: localize(row.category.name, locale) },
+    configurator,
+    missingPrice: missingPrice(model),
+    loadedAt: Date.now(),
   };
 }
 
@@ -239,7 +314,7 @@ const UNIT_FACTOR = { mm: 1, cm: 10, m: 1000 } as const;
 
 /**
  * Calcula o preço de uma configuração do produto publicado, do zero.
- * Serve o preço ao vivo, o carrinho e (mais tarde) a encomenda.
+ * Serve o preço ao vivo, o carrinho e a encomenda: só chega à versão publicada.
  */
 export async function priceConfiguration(
   productId: string,
@@ -251,7 +326,19 @@ export async function priceConfiguration(
     .from(products)
     .where(and(eq(products.id, productId), isNull(products.archivedAt)));
   if (!product?.versionId) return null;
-  const versionId = product.versionId;
+  return priceVersion(product.versionId, input, locale);
+}
+
+/**
+ * Preço de uma configuração numa versão concreta. A loja chega aqui só através
+ * de `priceConfiguration` (versão publicada); a pré-visualização da equipa chama
+ * diretamente com o rascunho, e o resultado nunca vai para o carrinho.
+ */
+export async function priceVersion(
+  versionId: string,
+  input: Record<string, unknown>,
+  locale: string,
+): Promise<PricedConfiguration | null> {
   const model = await loadPricingModel(versionId);
   if (!model) return null;
 

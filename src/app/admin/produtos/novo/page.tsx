@@ -9,17 +9,22 @@ import { Button } from "@/components/ui/button";
 import { requireAdmin } from "@/server/auth/session";
 import { listLeafCategories } from "@/server/catalog/products";
 import { ProductForm } from "../forms";
+import { type StepNumber, WIZARD_STEPS } from "../[id]/wizard";
 
 export const metadata: Metadata = { title: "Novo produto · Habinox" };
 
-/** O que vem depois de criar, a cinzento: o Bruno vê o caminho todo antes de começar. */
-const NEXT_STEPS = [
-  { title: "Imagem", detail: "A fotografia que aparece na loja." },
-  { title: "Opções", detail: "Medidas e escolhas que o cliente preenche." },
-  { title: "Regras", detail: "Combinações que não se fazem (se houver)." },
-  { title: "Preço", detail: "As linhas de custo: materiais e horas de oficina." },
-  { title: "Publicar", detail: "Só então aparece na loja." },
-];
+/**
+ * Os 6 passos do assistente, a cinzento: o Bruno vê o caminho todo antes de
+ * começar. O 1 é este formulário; os outros abrem depois de criar.
+ */
+const STEP_DETAIL: Record<StepNumber, string> = {
+  1: "Nome, categoria e se leva largura e altura (agora); imagem e descrição a seguir.",
+  2: "Os artigos do Odoo que leva sempre: quanto (por m², largura, altura…) e a margem.",
+  3: "As horas de oficina por secção, com a margem.",
+  4: "Cores e outras escolhas da biblioteca, já com o preço de cada valor.",
+  5: "Só os limites: mínimo, máximo e passo da largura e da altura.",
+  6: "Margens por decidir, avisos, «Ver como o cliente» e publicar. Só então aparece na loja.",
+};
 
 export default async function NewProductPage() {
   await requireAdmin("/admin/produtos/novo");
@@ -30,7 +35,7 @@ export default async function NewProductPage() {
       <PageHeader
         crumbs={[{ href: "/admin/produtos", label: "Produtos" }]}
         title="Novo produto"
-        description="Depois de criar, vai acrescentar imagem, opções e o preço. O produto só aparece na loja quando o publicar."
+        description="Um assistente de 6 passos leva-o do nome à publicação. O produto só aparece na loja quando o publicar."
       />
       {categories.length === 0 ? (
         <EmptyState
@@ -55,14 +60,20 @@ export default async function NewProductPage() {
           <section aria-labelledby="depois-de-criar" className="grid gap-3">
             <div>
               <h2 id="depois-de-criar" className="text-ink text-[15px]/[22px] font-semibold">
-                A seguir
+                Os 6 passos
               </h2>
-              <p className="text-steel text-[13px]">Disponível depois de criar.</p>
+              <p className="text-steel text-[13px]">
+                Está no passo 1. Os outros abrem depois de criar, por ordem; pode sempre voltar
+                atrás.
+              </p>
             </div>
             <StepList
-              label="Passos depois de criar o produto"
-              steps={NEXT_STEPS.map((step) => ({ ...step, status: "todo" as const }))}
-              className="opacity-70"
+              label="Passos do assistente de produto"
+              steps={WIZARD_STEPS.map((step) => ({
+                title: `${step.n}. ${step.title}`,
+                detail: STEP_DETAIL[step.n],
+                status: step.n === 1 ? ("current" as const) : ("todo" as const),
+              }))}
             />
           </section>
         </div>

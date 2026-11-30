@@ -6,8 +6,6 @@ import { notFound } from "next/navigation";
 import { z } from "zod";
 import { ArrowUpRight, ImageOff } from "lucide-react";
 import { ConfirmButton } from "@/components/admin/confirm-button";
-import { ConfirmDialog } from "@/components/admin/confirm-dialog";
-import { describeRule } from "@/components/admin/describe-rule";
 import { EmptyState } from "@/components/admin/empty-state";
 import { Money } from "@/components/admin/format";
 import { Help } from "@/components/admin/help";
@@ -15,9 +13,7 @@ import { ImageField } from "@/components/admin/image-field";
 import { Notice } from "@/components/admin/notice";
 import { PageBody } from "@/components/admin/page-body";
 import { PageHeader } from "@/components/admin/page-header";
-import { PriceTicket } from "@/components/admin/price-ticket";
 import { ReorderButtons } from "@/components/admin/reorder-buttons";
-import { RuleForm } from "@/components/admin/rule-form";
 import { Panel, Section } from "@/components/admin/section";
 import { StatusBadge, VersionStatusBadge } from "@/components/admin/status-badge";
 import type { VersionStatus } from "@/components/admin/status";
@@ -25,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { formatDateTime } from "@/lib/format-date";
 import { objectPosition } from "@/lib/images";
 import { formatEuros } from "@/lib/money";
-import type { Rule } from "@/lib/options";
+import { isSystemMeasure, type Rule } from "@/lib/options";
 import { fractionToPercent } from "@/lib/percent";
 import { validateFormula } from "@/lib/pricing";
 import { requireAdmin } from "@/server/auth/session";
@@ -35,22 +31,11 @@ import {
   listVariables,
   loadPricingModel,
 } from "@/server/catalog/formula";
-import {
-  getBuilderData,
-  listBuilderSources,
-  listCopyableDivisions,
-} from "@/server/catalog/builder";
 import { listOptions, OPTION_TYPES } from "@/server/catalog/options";
 import { getProduct, listLeafCategories, listVersionOptions } from "@/server/catalog/products";
 import { checkVersion, listRules } from "@/server/catalog/rules";
 import { getVatRate } from "@/server/settings";
-import { removeRuleAction } from "../../rule-actions";
-import {
-  confirmAndPublishAction,
-  createDraftAction,
-  moveOptionAction,
-  removeOptionAction,
-} from "../actions";
+import { createDraftAction, moveOptionAction, removeOptionAction } from "../actions";
 import { moveFormulaItemAction, removeFormulaItemAction } from "../formula-actions";
 import {
   ConsumablesForm,
@@ -65,10 +50,14 @@ import { VariableForm } from "../formula-forms";
 import { computePreview, lineExamples, sampleInput, sampleScope } from "../preview";
 import {
   conditionsText,
+  libraryRulesFor,
   locateProblems,
   type Problem,
   ruleIssuesAt,
+  sampleDescription,
+  stampOf,
   stepStatus,
+  versionDifferences,
 } from "./editor-data";
 import type { ScopeName } from "./expression-input";
 import {
@@ -78,7 +67,8 @@ import {
   OpenRowButton,
   StaticRow,
 } from "./inline-edit-row";
-import { ProductBuilder } from "./builder";
+import { DangerZone, PublishDialog, RowList, RulesSection } from "./rules-section";
+import { WizardView } from "./wizard-view";
 import { SamplePrice } from "./sample-price";
 import { SectionNav } from "./section-nav";
 
@@ -104,36 +94,18 @@ function plural(count: number, one: string, many: string) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-/** Lista de linhas com o aspeto de painel (sem painel dentro de painel). */
-function RowList({ children, label }: { children: React.ReactNode; label: string }) {
-  return (
-    <ul
-      aria-label={label}
-      className="bg-surface border-line divide-line-soft divide-y rounded-[2px] border"
-    >
-      {children}
-    </ul>
-  );
-}
-
-/** Zona de perigo dentro de uma linha aberta: à esquerda, longe de Guardar e das setas. */
-function DangerZone({ children }: { children: React.ReactNode }) {
-  return (
-    <div data-danger className="border-line-soft mt-5 border-t pt-4">
-      {children}
-    </div>
-  );
-}
-
 export default async function ProductPage({
   params,
   searchParams,
 }: PageProps<"/admin/produtos/[id]">) {
   await requireAdmin("/admin/produtos");
   const { id } = await params;
-  // Vista «Avançado»: as fórmulas livres de antes. Por omissão, o construtor.
-  const advanced = (await searchParams).vista === "avancado";
+  const query = await searchParams;
   if (!z.uuid().safeParse(id).success) notFound();
+  // Por omissão, o assistente de 6 passos. «Avançado»: as fórmulas livres.
+  if (query.vista !== "avancado") {
+    return <WizardView productId={id} query={query} />;
+  }
   const data = await getProduct(id);
   if (!data) notFound();
   const { product, working, published } = data;
@@ -161,16 +133,12 @@ export default async function ProductPage({
     getVatRate(),
     listRules(null),
   ]);
-  const [rules, problems, publishedModel, costItems, builderData, builderSources, copyable] =
-    await Promise.all([
-      shown ? listRules(shown.id) : Promise.resolve([]),
-      working ? checkVersion(working.id) : Promise.resolve(null),
-      working && published ? loadPricingModel(published.id) : Promise.resolve(null),
-      shown ? listVersionCostItems(shown.id) : Promise.resolve([]),
-      shown ? getBuilderData(shown.id) : Promise.resolve(null),
-      listBuilderSources(),
-      listCopyableDivisions(id),
-    ]);
+  const [rules, problems, publishedModel, costItems] = await Promise.all([
+    shown ? listRules(shown.id) : Promise.resolve([]),
+    working ? checkVersion(working.id) : Promise.resolve(null),
+    working && published ? loadPricingModel(published.id) : Promise.resolve(null),
+    shown ? listVersionCostItems(shown.id) : Promise.resolve([]),
+  ]);
 
   const category = categories.find((candidate) => candidate.id === product.categoryId);
   const shopHref = published && category ? `/pt/loja/${category.slug}/${product.slug}` : null;
@@ -183,11 +151,6 @@ export default async function ProductPage({
     unit: option.unit,
     values: option.values,
   }));
-  const ruleValues = rules.map((rule) => ({
-    conditions: rule.conditions,
-    effect: rule.effect,
-    message: rule.message?.pt ?? "",
-  }));
   const toRule = (row: (typeof rules)[number]): Rule => ({
     conditions: row.conditions,
     effect: row.effect,
@@ -195,34 +158,16 @@ export default async function ProductPage({
   const ruleIssuesByIndex = model
     ? ruleIssuesAt(model, rules.map(toRule), optionInfo)
     : new Map<number, string[]>();
-  const usedKeys = new Set(optionInfo.map((option) => option.key));
-  const libraryRules = libraryRuleRows.filter((row) => {
-    const keys = [
-      ...row.conditions.flatMap((condition) =>
-        "value" in condition && typeof condition.value === "object"
-          ? [condition.option, condition.value.option]
-          : [condition.option],
-      ),
-      ...("option" in row.effect ? [row.effect.option] : []),
-    ];
-    return keys.length > 0 && keys.every((key) => usedKeys.has(key));
-  });
+  const libraryRules = libraryRulesFor(
+    libraryRuleRows,
+    new Set(optionInfo.map((option) => option.key)),
+  );
 
   const input = model ? sampleInput(model) : {};
   const preview = model && optionInfo.length > 0 ? computePreview(model, input, vatRate) : null;
   const examples = model ? lineExamples(model, input) : [];
   const scope = model ? sampleScope(model, input) : {};
-  const sampleText = optionInfo
-    .map((option) => {
-      const value = input[option.key];
-      if (option.type === "dimension") return `${option.name} ${mm(Number(value))}`;
-      if (option.type === "choice")
-        return option.values.find((candidate) => candidate.key === value)?.label;
-      if (option.type === "boolean") return value === true ? option.name : null;
-      return `${option.name} ${value}`;
-    })
-    .filter(Boolean)
-    .join(" · ");
+  const sampleText = sampleDescription(optionInfo, input);
 
   // Nomes que as contas podem usar (fichas do ExpressionInput).
   const scopeNames: ScopeName[] = [];
@@ -343,27 +288,15 @@ export default async function ProductPage({
       ),
     ...(problems?.warnings.filter(
       (warning) =>
-        warning.startsWith("Desapareceram") || warning.startsWith("Os valores que vêm escolhidos"),
+        warning.startsWith("Desapareceram") ||
+        warning.startsWith("Os valores que vêm escolhidos") ||
+        // Escalões que nunca se aplicam com as medidas permitidas (não bloqueia).
+        warning.includes("nunca se aplica"),
     ) ?? []),
   ];
   const firstProblemHref = located[0]?.href ?? "#publicar";
 
   const optionCount = versionOptions.length;
-  const builderBase = builderData?.base.length ?? 0;
-  const builderSteps = [
-    {
-      id: "preco",
-      title: "Base",
-      status: stepStatus(problemsIn("preco"), builderBase > 0, editable),
-      detail: problemsIn("preco") > 0 ? `${problemsIn("preco")}` : `${builderBase}`,
-    },
-    {
-      id: "opcoes",
-      title: "Divisões",
-      status: stepStatus(problemsIn("opcoes"), optionCount > 0, editable),
-      detail: problemsIn("opcoes") > 0 ? `${problemsIn("opcoes")}` : `${optionCount}`,
-    },
-  ];
   const allSteps = [
     {
       id: "montra",
@@ -403,96 +336,26 @@ export default async function ProductPage({
       detail: !working ? "na loja" : undefined,
     },
   ];
-  const steps = advanced
-    ? allSteps
-    : [
-        allSteps[0]!,
-        ...builderSteps,
-        ...allSteps.filter((step) => ["regras", "publicar"].includes(step.id)),
-      ];
+  const steps = allSteps;
 
   // ── Publicar: antes → depois ───────────────────────────────────────────
   const before = publishedModel ? computePreview(publishedModel, input, vatRate) : null;
-  const differences: string[] = [];
-  if (working && publishedModel && model) {
-    const beforeKeys = new Set(publishedModel.meta.map((option) => option.key));
-    const afterKeys = new Set(model.meta.map((option) => option.key));
-    const added = model.meta.filter((option) => !beforeKeys.has(option.key));
-    const removed = publishedModel.meta.filter((option) => !afterKeys.has(option.key));
-    if (added.length > 0)
-      differences.push(
-        `+${plural(added.length, "opção", "opções")}: ${added.map((option) => option.name).join(", ")}`,
-      );
-    if (removed.length > 0)
-      differences.push(
-        `−${plural(removed.length, "opção", "opções")}: ${removed.map((option) => option.name).join(", ")}`,
-      );
-    if (publishedModel.input.lines.length !== model.input.lines.length)
-      differences.push(
-        `Linhas de custo: ${publishedModel.input.lines.length} → ${model.input.lines.length}`,
-      );
-    const beforeRules = publishedModel.rules.length;
-    const afterRules = model.rules.length;
-    if (beforeRules !== afterRules) differences.push(`Regras: ${beforeRules} → ${afterRules}`);
-  }
+  const differences =
+    working && publishedModel && model ? versionDifferences(publishedModel, model) : [];
 
   const publishDialog = (variant: "default" | "outline") =>
     working ? (
-      <ConfirmDialog
-        tone="default"
-        title={`Publicar «${product.name.pt}» na loja?`}
-        confirmLabel="Publicar na loja"
-        formAction={confirmAndPublishAction.bind(null, product.id, working.id)}
-        trigger={<Button variant={variant}>Publicar na loja</Button>}
-      >
-        <p>
-          Os clientes passam a ver a versão {working.version}. Os orçamentos e as encomendas já
-          feitos não mudam.
-        </p>
-        {preview?.ok && (
-          <PriceTicket
-            title={`Depois de publicar, no exemplo (${sampleText})`}
-            rows={[]}
-            totals={{
-              netCents: preview.netCents,
-              vatRate: preview.vatRate,
-              totalCents: preview.totalCents,
-            }}
-            note={
-              before?.ok ? (
-                <>
-                  Agora na loja:{" "}
-                  <span className="tabular-nums">{formatEuros(before.totalCents)}</span>
-                  {before.totalCents !== preview.totalCents && (
-                    <span className="tabular-nums">
-                      {" "}
-                      ({preview.totalCents > before.totalCents ? "+" : "−"}
-                      {formatEuros(Math.abs(preview.totalCents - before.totalCents))})
-                    </span>
-                  )}
-                </>
-              ) : published ? (
-                "Na versão da loja, este exemplo não se calcula."
-              ) : (
-                "Ainda não está na loja."
-              )
-            }
-          />
-        )}
-        {published && (
-          <div className="text-ink-soft text-sm">
-            {differences.length > 0 ? (
-              <ul className="grid list-disc gap-0.5 pl-5">
-                {differences.map((difference) => (
-                  <li key={difference}>{difference}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>Sem diferenças nas opções, nas linhas de custo e nas regras.</p>
-            )}
-          </div>
-        )}
-      </ConfirmDialog>
+      <PublishDialog
+        productId={product.id}
+        productName={product.name.pt}
+        working={working}
+        published={published}
+        preview={preview}
+        before={before}
+        differences={differences}
+        sampleText={sampleText}
+        variant={variant}
+      />
     ) : null;
 
   const primaryAction = !working ? (
@@ -617,6 +480,11 @@ export default async function ProductPage({
         {conditions && (
           <span className="text-ink-soft block text-[13px]/[18px]">
             {conditions.charAt(0).toUpperCase() + conditions.slice(1)}
+          </span>
+        )}
+        {row.line.builder && editable && (
+          <span className="text-steel block text-[13px]/[18px]">
+            Feita no assistente: se a gravar aqui, passa a fórmula e sai do assistente.
           </span>
         )}
         {mobileAmount(index, row.line.unit)}
@@ -751,6 +619,14 @@ export default async function ProductPage({
             }
             actions={
               <>
+                {shown && (
+                  <Button asChild variant="ghost">
+                    <a href={`/pt/pre-visualizar/${shown.id}`} target="_blank" rel="noopener">
+                      Ver como o cliente
+                      <ArrowUpRight aria-hidden strokeWidth={1.75} />
+                    </a>
+                  </Button>
+                )}
                 {shopHref && (
                   <Button asChild variant="ghost">
                     <a href={shopHref} target="_blank" rel="noopener">
@@ -812,31 +688,12 @@ export default async function ProductPage({
                     </h2>
                     <VersionStatusBadge status={shown.status as VersionStatus} />
                     <Link
-                      href={
-                        advanced
-                          ? `/admin/produtos/${product.id}`
-                          : `/admin/produtos/${product.id}?vista=avancado`
-                      }
+                      href={`/admin/produtos/${product.id}`}
                       className="link-admin ml-auto text-sm"
                     >
-                      {advanced ? "Voltar ao construtor" : "Avançado: fórmulas"}
+                      Voltar ao assistente
                     </Link>
                   </div>
-                  {!advanced && builderData && builderData.advancedLines > 0 && (
-                    <Notice tone="warn">
-                      {builderData.advancedLines === 1
-                        ? "Este produto tem 1 linha de custo escrita como fórmula, que o construtor não mostra."
-                        : `Este produto tem ${builderData.advancedLines} linhas de custo escritas como fórmula, que o construtor não mostra.`}{" "}
-                      Contam no preço; veja-as em{" "}
-                      <Link
-                        href={`/admin/produtos/${product.id}?vista=avancado`}
-                        className="font-medium underline underline-offset-4"
-                      >
-                        Avançado
-                      </Link>
-                      .
-                    </Notice>
-                  )}
                   {editable ? (
                     <p className="text-steel max-w-[68ch] text-sm">
                       {published
@@ -862,16 +719,7 @@ export default async function ProductPage({
                   )}
                 </div>
 
-                {!advanced && (
-                  <ProductBuilder
-                    productId={product.id}
-                    versionId={editable && working ? working.id : null}
-                    data={builderData!}
-                    sources={builderSources}
-                    copyable={copyable}
-                  />
-                )}
-                {advanced && (
+                {
                   <>
                     {/* ── 2. Opções ── */}
                     <Section
@@ -904,6 +752,11 @@ export default async function ProductPage({
                           {versionOptions.map((row, index) => {
                             const { productOption, option, allowed, libraryValues } = row;
                             const anchor = `opcao-${productOption.id}`;
+                            // Largura e altura do sistema: só os limites; tiram-se no passo 1.
+                            const system = isSystemMeasure({
+                              type: option.type,
+                              var: productOption.var,
+                            });
                             const sample = (
                               <span className="text-steel hidden max-w-40 truncate text-[13px] tabular-nums sm:inline">
                                 {optionSample(option.key)}
@@ -925,7 +778,7 @@ export default async function ProductPage({
                                 label={option.name.pt}
                                 summary={optionSummary(row)}
                                 problem={option.type === "choice" && allowed.length === 0}
-                                dangerLabel="Remover do produto…"
+                                dangerLabel={system ? undefined : "Remover do produto…"}
                                 aside={
                                   <>
                                     {sample}
@@ -958,6 +811,7 @@ export default async function ProductPage({
                                 <ProductOptionForm
                                   productId={product.id}
                                   productOptionId={productOption.id}
+                                  system={system}
                                   initial={{
                                     type: option.type,
                                     name: option.name.pt,
@@ -984,22 +838,24 @@ export default async function ProductPage({
                                       allowed.find((entry) => entry.isDefault)?.optionValueId ?? "",
                                   }}
                                 />
-                                <DangerZone>
-                                  <form
-                                    action={removeOptionAction.bind(
-                                      null,
-                                      product.id,
-                                      productOption.id,
-                                    )}
-                                  >
-                                    <ConfirmButton
-                                      label="Remover do produto"
-                                      question={`Remover «${option.name.pt}» deste produto?`}
-                                      consequence="As linhas de custo e as regras que a usam deixam de se calcular até as corrigir."
-                                      confirmLabel="Remover"
-                                    />
-                                  </form>
-                                </DangerZone>
+                                {!system && (
+                                  <DangerZone>
+                                    <form
+                                      action={removeOptionAction.bind(
+                                        null,
+                                        product.id,
+                                        productOption.id,
+                                      )}
+                                    >
+                                      <ConfirmButton
+                                        label="Remover do produto"
+                                        question={`Remover «${option.name.pt}» deste produto?`}
+                                        consequence="As linhas de custo e as regras que a usam deixam de se calcular até as corrigir."
+                                        confirmLabel="Remover"
+                                      />
+                                    </form>
+                                  </DangerZone>
+                                )}
                               </InlineEditRow>
                             );
                           })}
@@ -1016,126 +872,19 @@ export default async function ProductPage({
                       )}
                     </Section>
                   </>
-                )}
+                }
 
                 {/* ── 3. Regras ── */}
-                <Section
-                  id="regras"
-                  title="Regras"
-                  count={rules.length}
-                  description="Combinações que não se fazem, ou que mudam o que o cliente pode escolher."
-                  actions={
-                    editable &&
-                    optionCount > 0 && (
-                      <OpenRowButton rowId="nova-regra">Acrescentar regra</OpenRowButton>
-                    )
-                  }
-                >
-                  {rules.length === 0 && (
-                    <p className="text-steel mb-3 text-sm">
-                      {optionCount === 0
-                        ? "Primeiro acrescente opções: as regras dependem delas."
-                        : "Sem regras: o cliente pode combinar tudo."}
-                    </p>
-                  )}
-                  {rules.length > 0 && (
-                    <RowList label="Regras do produto">
-                      {rules.map((rule, index) => {
-                        const sentence = describeRule(ruleValues[index]!, optionInfo);
-                        const ruleIssues = ruleIssuesByIndex.get(index) ?? [];
-                        const summary = (
-                          <>
-                            <span className="text-ink">{sentence}</span>
-                            {ruleIssues.length > 0 && (
-                              <span className="text-danger block text-[13px]/[18px] font-medium">
-                                ! {ruleIssues[0]}
-                              </span>
-                            )}
-                          </>
-                        );
-                        if (!editable || !ruleScope)
-                          return (
-                            <StaticRow key={rule.id} id={`regra-${rule.id}`} summary={summary} />
-                          );
-                        return (
-                          <InlineEditRow
-                            key={rule.id}
-                            id={`regra-${rule.id}`}
-                            label={`regra ${index + 1}`}
-                            summary={summary}
-                            problem={false}
-                            dangerLabel="Apagar regra…"
-                            cleanOnSubmit
-                          >
-                            <RuleForm
-                              scope={ruleScope}
-                              ruleId={rule.id}
-                              initial={ruleValues[index]!}
-                              options={optionInfo}
-                              issues={ruleIssues}
-                            />
-                            <DangerZone>
-                              <form action={removeRuleAction.bind(null, ruleScope, rule.id)}>
-                                <ConfirmButton
-                                  label="Apagar regra"
-                                  question="Apagar esta regra?"
-                                  consequence={`«${sentence}» deixa de valer neste produto.`}
-                                  confirmLabel="Apagar"
-                                />
-                              </form>
-                            </DangerZone>
-                          </InlineEditRow>
-                        );
-                      })}
-                    </RowList>
-                  )}
-                  {editable && ruleScope && optionCount > 0 && (
-                    <AddRow id="nova-regra" label="Nova regra">
-                      <RuleForm
-                        scope={ruleScope}
-                        ruleId={null}
-                        initial={{
-                          conditions: [],
-                          effect: { type: "restrict", option: "", values: [] },
-                          message: "",
-                        }}
-                        options={optionInfo}
-                      />
-                    </AddRow>
-                  )}
-                  <div className="mt-6">
-                    <h3 className="text-ink text-[15px]/[22px] font-semibold">
-                      Também se aplicam (da biblioteca)
-                    </h3>
-                    {libraryRules.length > 0 ? (
-                      <ul className="text-ink-soft mt-2 grid list-disc gap-1 pl-5 text-sm">
-                        {libraryRules.map((rule) => (
-                          <li key={rule.id}>
-                            {describeRule(
-                              {
-                                conditions: rule.conditions,
-                                effect: rule.effect,
-                                message: rule.message?.pt ?? "",
-                              },
-                              optionInfo,
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-steel mt-1 text-sm">
-                        Nenhuma regra da biblioteca usa as opções deste produto.
-                      </p>
-                    )}
-                    <p className="mt-2 text-[13px]">
-                      <Link href="/admin/opcoes/regras" className="link-admin">
-                        Ver as regras da biblioteca
-                      </Link>
-                    </p>
-                  </div>
-                </Section>
+                <RulesSection
+                  rules={rules}
+                  libraryRules={libraryRules}
+                  options={optionInfo}
+                  issuesByIndex={ruleIssuesByIndex}
+                  scope={ruleScope}
+                  editable={editable}
+                />
 
-                {advanced && (
+                {
                   <>
                     {/* ── 4. Preço ── */}
                     <Section
@@ -1505,7 +1254,7 @@ export default async function ProductPage({
                       </Section>
                     )}
                   </>
-                )}
+                }
 
                 <Section id="publicar" title="Publicar">
                   <Panel className="grid gap-4">
@@ -1594,16 +1343,4 @@ export default async function ProductPage({
       </InlineEditGroup>
     </PageBody>
   );
-}
-
-/** Impressão digital do modelo de preço: muda quando opções, linhas ou custos mudam. */
-function stampOf(model: NonNullable<Awaited<ReturnType<typeof loadPricingModel>>>) {
-  const text = JSON.stringify(model.input, (_key, value) =>
-    typeof value === "bigint" ? value.toString() : value,
-  );
-  let hash = 0;
-  for (let index = 0; index < text.length; index++) {
-    hash = (hash * 31 + text.charCodeAt(index)) | 0;
-  }
-  return `${text.length}-${hash}`;
 }

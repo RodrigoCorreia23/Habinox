@@ -7,6 +7,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import {
+  formulaLines,
   materials,
   optionDefinitions,
   optionRules,
@@ -15,18 +16,12 @@ import {
   productVersions,
 } from "@/db/schema";
 import type { LocalizedText } from "@/lib/localized";
-import {
-  blockedDefaults,
-  conditionsSchema,
-  lastReachable,
-  ruleEffectSchema,
-  type Rule,
-  validateRules,
-} from "@/lib/options";
-import { validateFormula } from "@/lib/pricing";
+import { conditionsSchema, ruleEffectSchema, type Rule } from "@/lib/options";
+import { type LineKind, type MeasureBounds, tierRange, unusedTiersWarning } from "@/lib/pricing";
 import { loadPricingModel } from "./formula";
 import { listCurrentVersions, type ProductRef } from "./options";
 import { editableVersion, type Result } from "./products";
+import { checkPricingModel, modelItemCodes, type VersionIssue } from "./version-check";
 
 export type RuleRow = typeof optionRules.$inferSelect;
 
@@ -168,125 +163,80 @@ export interface VersionProblems {
 }
 
 export async function checkVersion(versionId: string): Promise<VersionProblems> {
-  const blocking: string[] = [];
-  const warnings: string[] = [];
-  const model = await loadPricingModel(versionId);
-  if (!model) return { blocking: ["Versão não encontrada"], warnings };
-  const { options, variables = [], lines } = model.input;
+  const issues = await checkVersionIssues(versionId);
+  return {
+    blocking: issues.filter((issue) => issue.blocking).map((issue) => issue.message),
+    warnings: issues.filter((issue) => !issue.blocking).map((issue) => issue.message),
+  };
+}
 
-  if (options.length === 0) blocking.push("O produto não tem opções");
+/**
+ * Os problemas de uma versão, cada um com o sítio a que diz respeito. A parte
+ * pura está em `checkPricingModel`; aqui junta-se o que só a BD sabe.
+ */
+export async function checkVersionIssues(versionId: string): Promise<VersionIssue[]> {
+  const model = await loadPricingModel(versionId);
+  if (!model) {
+    return [{ blocking: true, message: "Versão não encontrada", where: { kind: "version" } }];
+  }
   const [owner] = await db
-    .select({ imageUrl: products.imageUrl })
+    .select({ name: products.name, categoryId: products.categoryId, imageUrl: products.imageUrl })
     .from(productVersions)
     .innerJoin(products, eq(products.id, productVersions.productId))
     .where(eq(productVersions.id, versionId));
-  if (owner && !owner.imageUrl) {
-    warnings.push("O produto não tem imagem: na loja aparece um cartão vazio");
-  }
-  if (lines.length === 0) blocking.push("A fórmula não tem linhas de custo");
-  for (const option of options) {
-    if (option.type === "choice" && (option.values?.length ?? 0) === 0) {
-      blocking.push(`A opção ${option.key} não tem valores permitidos`);
-    }
-    if (option.type === "dimension" && (option.min == null || option.max == null)) {
-      warnings.push(
-        `A medida ${option.key} não tem mínimo e máximo: o cliente pode pedir qualquer tamanho`,
-      );
-    }
-    if (option.type === "dimension" || option.type === "number") {
-      // O passo conta a partir do mínimo: com mínimo 5 e passo 10, o máximo 1000 nunca é aceite.
-      const bounds = {
-        min: option.min ?? null,
-        max: option.max ?? null,
-        step: option.step ?? null,
-      };
-      const last = lastReachable(bounds);
-      if (last !== null && bounds.max !== null && bounds.step !== null) {
-        const n = (value: number) => new Intl.NumberFormat("pt-PT").format(value);
-        const what = option.type === "dimension" ? "A medida" : "O número";
-        const base = bounds.min ?? 0;
-        blocking.push(
-          `${what} ${option.key}: com mínimo ${n(base)} e passo ${n(bounds.step)}, o máximo ${n(bounds.max)} nunca é aceite (o último valor aceite é ${n(last)}). Mude o máximo para ${n(last)}, ou o mínimo ou o passo.`,
-        );
-      }
-    }
-  }
-
-  for (const issue of validateFormula({ options, variables, lines })) {
-    const label =
-      issue.where.kind === "variable"
-        ? `Variável ${variables[issue.where.index]?.name}`
-        : `Linha "${lines[issue.where.index]?.label}"`;
-    blocking.push(`${label}: ${issue.message}`);
-  }
-
-  const versionRules = await listRules(versionId);
   const toRule = (row: RuleRow): Rule => ({ conditions: row.conditions, effect: row.effect });
-  for (const issue of validateRules(options, versionRules.map(toRule))) {
-    blocking.push(`Regra ${issue.index + 1} do produto: ${issue.message}`);
-  }
-  const libraryRules = await listRules(null);
-  for (const issue of validateRules(options, libraryRules.map(toRule), { library: true })) {
-    blocking.push(`Regra ${issue.index + 1} da biblioteca: ${issue.message}`);
-  }
+  const [versionRules, libraryRules] = await Promise.all([listRules(versionId), listRules(null)]);
+  const issues = checkPricingModel({
+    model,
+    product: {
+      name: owner?.name.pt ?? "",
+      categoryId: owner?.categoryId ?? null,
+      imageUrl: owner?.imageUrl ?? null,
+    },
+    productRules: versionRules.map(toRule),
+    libraryRules: libraryRules.map(toRule),
+  });
+  const { options } = model.input;
 
-  // Margens por decidir: o preço não se calcula sem elas.
-  const items = [
-    ...lines.flatMap((line) => [
-      ...(line.item ? [line.item] : []),
-      ...Object.values(line.itemByOption?.items ?? {}),
-    ]),
-    ...Object.values(model.input.valueComponents ?? {}).flatMap((byValue) =>
-      Object.values(byValue),
-    ),
-  ];
-  const noMargin = [
-    ...new Set(items.filter((item) => item.margin === null).map((item) => item.name)),
-  ];
-  if (noMargin.length > 0) blocking.push(`Margem por decidir em: ${noMargin.join(", ")}`);
-
-  for (const line of lines) {
-    if (line.itemByOption && Object.keys(line.itemByOption.items).length === 0) {
-      blocking.push(`Linha "${line.label}": nenhum valor da opção tem artigo`);
-    } else if (!line.item && !line.itemByOption) {
-      blocking.push(`Linha "${line.label}": o artigo ou o sector já não existe`);
-    }
-  }
-
-  // O que vem escolhido não pode cair numa regra que bloqueia (a loja abriria com «não é possível»).
-  const defaults: Record<string, string | boolean> = {};
-  for (const option of model.meta) {
-    const chosen = option.values.find((value) => value.isDefault) ?? option.values[0];
-    if (option.type === "choice" && chosen) defaults[option.key] = chosen.key;
-  }
-  for (const message of blockedDefaults(options, model.rules, defaults)) {
-    const names = model.meta
-      .filter((option) => option.type === "choice" && defaults[option.key])
-      .map((option) => {
-        const value = option.values.find((v) => v.key === defaults[option.key]);
-        return `${option.name}: ${value?.label ?? defaults[option.key]}`;
-      })
-      .join(", ");
-    warnings.push(
-      `Os valores que vêm escolhidos (${names}) caem numa regra que bloqueia («${message}»): a loja abriria com esse aviso. Escolha outro valor por omissão.`,
-    );
-  }
+  // Escalões que nunca se aplicam com as medidas permitidas: aviso, não bloqueia.
+  const side = (v: "L" | "H"): MeasureBounds["L"] => {
+    const option = options.find((o) => o.type === "dimension" && o.var === v);
+    return option ? { min: option.min ?? null, max: option.max ?? null } : null;
+  };
+  const bounds: MeasureBounds = { L: side("L"), H: side("H") };
+  // Todas as linhas, pela ordem do modelo, para a posição bater com a do motor.
+  const lineRows = await db
+    .select({ label: formulaLines.label, kind: formulaLines.kind, builder: formulaLines.builder })
+    .from(formulaLines)
+    .where(eq(formulaLines.productVersionId, versionId))
+    .orderBy(asc(formulaLines.position));
+  lineRows.forEach((line, index) => {
+    if (line.builder?.mode !== "tiers") return;
+    const warning = unusedTiersWarning(line.builder, tierRange(line.builder.basis, bounds));
+    if (!warning) return;
+    issues.push({
+      blocking: false,
+      message: `Linha "${line.label}": ${warning}`,
+      where: { kind: "line", index, label: line.label, lineKind: line.kind as LineKind },
+    });
+  });
 
   // Artigos que desapareceram do ERP: mantêm o último custo, mas convém rever.
-  const codes = [...new Set(items.map((item) => item.code))];
+  const codes = modelItemCodes(model);
   if (codes.length > 0) {
     const gone = await db
       .select({ name: materials.name })
       .from(materials)
       .where(and(inArray(materials.erpCode, codes), isNotNull(materials.erpMissingAt)));
     if (gone.length > 0) {
-      warnings.push(
-        `Desapareceram do ERP (usa-se o último custo): ${gone.map((row) => row.name).join(", ")}`,
-      );
+      issues.push({
+        blocking: false,
+        message: `Desapareceram do ERP (usa-se o último custo): ${gone.map((row) => row.name).join(", ")}`,
+        where: { kind: "erp" },
+      });
     }
   }
-
-  return { blocking, warnings };
+  return issues;
 }
 
 /** Rascunho → validada, se não houver problemas que impeçam. */

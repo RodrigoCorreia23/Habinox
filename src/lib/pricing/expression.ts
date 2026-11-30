@@ -5,6 +5,10 @@
  * Parser próprio por descida recursiva. Nunca `eval`: só há números,
  * variáveis, + − × ÷, parênteses e as funções de FUNCTIONS.
  * Aceita vírgula decimal ("0,12"); por isso os argumentos separam-se com ";".
+ *
+ * Escalões: `escaloes(L * H; 15; 2; 30; 5; 8)` = 2 até 15 m² (inclusivo), 5 até
+ * 30 m², 8 acima. Conta o primeiro escalão que serve; nunca falha por falta de
+ * escalão. A ordem dos «até» verifica-a o construtor, não o parser.
  */
 
 const FUNCTIONS = {
@@ -14,6 +18,8 @@ const FUNCTIONS = {
   floor: { minArgs: 1, maxArgs: 1 },
   round: { minArgs: 1, maxArgs: 1 },
   sqrt: { minArgs: 1, maxArgs: 1 },
+  // escaloes(x; até1; q1; até2; q2; …; qAcima): ver evaluateNode.
+  escaloes: { minArgs: 4, maxArgs: Infinity },
 } as const;
 
 type FunctionName = keyof typeof FUNCTIONS;
@@ -162,6 +168,14 @@ export function parseExpression(source: string): Expr {
       expect(")");
       depth--;
       const { minArgs, maxArgs } = FUNCTIONS[fn];
+      // A medida, um ou mais pares «até; quantidade» e a quantidade acima: par e ≥ 4
+      // (depois da medida, um número ímpar ≥ 3).
+      if (fn === "escaloes" && (args.length < 4 || args.length % 2 === 1)) {
+        throw new ExpressionError(
+          "Número de argumentos errado em escaloes: escreva a medida, pares «até; quantidade» e a quantidade acima (separados com ;)",
+          token.pos,
+        );
+      }
       if (args.length < minArgs || args.length > maxArgs) {
         const hint = minArgs > 1 ? " (separe os argumentos com ;)" : "";
         throw new ExpressionError(`Número de argumentos errado em ${fn}${hint}`, token.pos);
@@ -215,9 +229,24 @@ export function variablesOf(expr: Expr, into = new Set<string>()): Set<string> {
  * Antes de ceil/floor/round, encosta ao inteiro o que só difere por erro de float:
  * 0,1 × 3 ÷ 0,3 dá 1,0000000000000002 e ceil daria 2 (uma barra a mais).
  */
+export const FLOAT_TOLERANCE = 1e-9;
+
 function snapToInteger(value: number): number {
   const nearest = Math.round(value);
-  return Math.abs(value - nearest) < 1e-9 ? nearest : value;
+  return Math.abs(value - nearest) < FLOAT_TOLERANCE ? nearest : value;
+}
+
+/**
+ * Primeiro escalão com x ≤ até (inclusivo, com a mesma tolerância de float de
+ * snapToInteger: 14,999999999999998 e 15,000000000000002 contam como 15).
+ * Sem escalão que sirva, a quantidade «acima» (o último argumento).
+ */
+function tierQuantity(args: readonly number[]): number {
+  const x = args[0]!;
+  for (let i = 1; i + 1 < args.length; i += 2) {
+    if (x <= args[i]! + FLOAT_TOLERANCE) return args[i + 1]!;
+  }
+  return args[args.length - 1]!;
 }
 
 export function evaluate(expr: Expr, scope: Readonly<Record<string, number>>): number {
@@ -270,6 +299,8 @@ function evaluateNode(expr: Expr, scope: Readonly<Record<string, number>>): numb
         case "sqrt":
           if (first < 0) throw new ExpressionError("Raiz de número negativo", expr.pos);
           return Math.sqrt(first);
+        case "escaloes":
+          return tierQuantity(args);
       }
     }
   }

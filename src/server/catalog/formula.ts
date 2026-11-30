@@ -32,7 +32,10 @@ import {
   type CostOverride,
   withLineMargin,
   type FormulaLine,
+  type OptionCostInfo,
+  optionCostLines,
   type PricedItem,
+  readOptionCost,
   type PricingInput,
 } from "@/lib/pricing";
 import { editableVersion, listVersionOptions, type Result } from "./products";
@@ -52,6 +55,13 @@ export interface PricingModel {
   input: Omit<PricingInput, "values">;
   rules: Rule[];
   meta: OptionMeta[];
+  /** A versão leva largura e altura (L e H): o m² das opções com preço é L × H. */
+  hasMeasures: boolean;
+  /**
+   * Opções com preço próprio. Cada valor com custo vira uma linha `option` no fim
+   * de `input.lines` (depois das linhas gravadas, que mantêm as posições).
+   */
+  optionCosts: OptionCostInfo[];
 }
 
 type MaterialRow = typeof materials.$inferSelect;
@@ -85,6 +95,7 @@ export async function loadPricingModel(versionId: string): Promise<PricingModel 
   const options: ProductOptionDef[] = [];
   const meta: OptionMeta[] = [];
   const valueComponentIds: Record<string, Record<string, string>> = {};
+  const optionCosts: OptionCostInfo[] = [];
   for (const { productOption, option, allowed, libraryValues } of versionOptions) {
     const allowedValues = allowed
       .map((row) => ({ row, value: libraryValues.find((value) => value.id === row.optionValueId) }))
@@ -116,6 +127,24 @@ export async function loadPricingModel(versionId: string): Promise<PricingModel 
       })),
       defaultValue: productOption.defaultValue ?? null,
     });
+    if (option.type === "choice") {
+      const priced = allowedValues
+        .filter(({ value }) => value.cost !== null)
+        // O jsonb valida-se ao ler: um custo estragado fica null (sem preço + bloqueio), não rebenta.
+        .map(({ value }) => ({
+          key: value.key,
+          label: value.label.pt,
+          cost: readOptionCost(value.cost),
+        }));
+      if (priced.length > 0) {
+        optionCosts.push({
+          key: option.key,
+          name: option.name.pt,
+          margin: option.margin,
+          values: priced,
+        });
+      }
+    }
     for (const { value } of allowedValues) {
       if (!value.materialId) continue;
       allMaterialIds.add(value.materialId);
@@ -272,12 +301,14 @@ export async function loadPricingModel(versionId: string): Promise<PricingModel 
     input: {
       options,
       variables,
-      lines,
+      lines: [...lines, ...optionCostLines(optionCosts, version.hasMeasures)],
       valueComponents,
       consumablesRate: parseDecimal(version.consumablesRate),
     },
     rules,
     meta,
+    hasMeasures: version.hasMeasures,
+    optionCosts,
   };
 }
 
@@ -434,6 +465,10 @@ export async function saveLine(
       sectorId: labour ? input.sectorId : null,
       materialId: !labour && !byOption ? input.materialId : null,
       articleOptionId: byOption ? input.articleOptionId : null,
+      // Gravada como fórmula (vista Avançado), a linha deixa de ser do construtor:
+      // sem isto o construtor continuaria a mostrar os escalões ou o «fixo + fator»
+      // antigos (e a gravar por cima da fórmula nova). A margem da linha mantém-se.
+      builder: null,
     };
 
     let lineId = id;

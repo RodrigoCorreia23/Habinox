@@ -4,31 +4,29 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { log } from "@/lib/log";
 import { percentToFraction } from "@/lib/percent";
-import { BASES, type BuilderSpec, parseBuilderNumber } from "@/lib/pricing/builder";
+import { BASES, type BuilderSpec, parseBuilderNumber, tierSpecSchema } from "@/lib/pricing/builder";
 import { requireAdmin } from "@/server/auth/session";
 import {
   addDivision,
-  addValue,
-  copyDivision,
   type CostInput,
   type DivisionType,
   removeBaseLine,
   removeDivision,
-  removeValue,
-  renameValue,
-  type Role,
   saveBaseLine,
-  setDefaultValue,
-  setValueCost,
   updateDivision,
 } from "@/server/catalog/builder";
+import {
+  attachLibraryOption,
+  moveChoiceOption,
+  setHasMeasures,
+  setOfferedValues,
+} from "@/server/catalog/products";
 import { translateInBackground } from "@/server/catalog/translations";
 
 export type BuilderState = { ok: boolean; message?: string; id?: string };
 
 const uuid = z.uuid();
 const name = z.string().trim().min(1, "Escreva o nome").max(80, "Até 80 caracteres");
-const ROLES = ["width", "height", "other"] as const;
 
 async function guard(productId: string, ...ids: (string | null)[]) {
   const session = await requireAdmin(`/admin/produtos/${productId}`);
@@ -48,15 +46,13 @@ export async function addDivisionAction(
   versionId: string,
   rawName: string,
   type: DivisionType,
-  role: Role,
 ): Promise<BuilderState> {
   const session = await guard(productId, versionId);
   if (!session) return INVALID;
   const parsed = name.safeParse(rawName);
   if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
   if (type !== "dimension" && type !== "choice") return INVALID;
-  if (!(ROLES as readonly string[]).includes(role)) return INVALID;
-  const result = await addDivision(versionId, { name: parsed.data, type, role });
+  const result = await addDivision(versionId, { name: parsed.data, type });
   log.info("builder.division_added", { productId, versionId, type, userId: session.user.id });
   if (result.ok) translateInBackground();
   return done(productId, result);
@@ -77,7 +73,6 @@ export async function updateDivisionAction(
   productOptionId: string,
   patch: {
     name?: string;
-    role?: Role;
     min?: string;
     max?: string;
     step?: string;
@@ -91,10 +86,6 @@ export async function updateDivisionAction(
     const parsed = name.safeParse(patch.name);
     if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
     input.name = parsed.data;
-  }
-  if (patch.role !== undefined) {
-    if (!(ROLES as readonly string[]).includes(patch.role)) return INVALID;
-    input.role = patch.role;
   }
   for (const field of ["min", "max", "step"] as const) {
     const value = mm(patch[field]);
@@ -120,62 +111,17 @@ export async function removeDivisionAction(
   return done(productId, result);
 }
 
-export async function addValueAction(
-  productId: string,
-  versionId: string,
-  productOptionId: string,
-  rawName: string,
-): Promise<BuilderState> {
-  const session = await guard(productId, versionId, productOptionId);
-  if (!session) return INVALID;
-  const parsed = name.safeParse(rawName);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
-  const result = await addValue(versionId, productOptionId, parsed.data);
-  if (result.ok) translateInBackground();
-  return done(productId, result);
-}
-
-export async function renameValueAction(
-  productId: string,
-  versionId: string,
-  valueId: string,
-  rawName: string,
-): Promise<BuilderState> {
-  const session = await guard(productId, versionId, valueId);
-  if (!session) return INVALID;
-  const parsed = name.safeParse(rawName);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message };
-  const result = await renameValue(versionId, valueId, parsed.data);
-  if (result.ok) translateInBackground();
-  return done(productId, result);
-}
-
-export async function removeValueAction(
-  productId: string,
-  versionId: string,
-  productOptionId: string,
-  valueId: string,
-): Promise<BuilderState> {
-  if (!(await guard(productId, versionId, productOptionId, valueId))) return INVALID;
-  return done(productId, await removeValue(versionId, productOptionId, valueId));
-}
-
-export async function setDefaultValueAction(
-  productId: string,
-  versionId: string,
-  productOptionId: string,
-  valueId: string,
-): Promise<BuilderState> {
-  if (!(await guard(productId, versionId, productOptionId, valueId))) return INVALID;
-  return done(productId, await setDefaultValue(versionId, productOptionId, valueId));
-}
-
 export interface CostPayload {
   source: "material" | "sector";
   itemId: string;
+  /** "tiers" = por escalões da base; ausente ou "linear" = fixo + fator × base. */
+  mode?: "linear" | "tiers";
   basis: string;
   factor: string;
   fixed: string;
+  /** Só por escalões: «até» e quantidade como o Bruno os escreveu ("15", "2,5"). */
+  bands?: { upTo: string; quantity: string }[];
+  above?: string;
   /** Percentagem escrita ("30", "12,5"); vazio = por escrever. */
   margin: string;
 }
@@ -183,40 +129,36 @@ export interface CostPayload {
 function parseCost(payload: CostPayload): CostInput | string {
   if (payload.source !== "material" && payload.source !== "sector") return "Escolha o artigo";
   if (!uuid.safeParse(payload.itemId).success) return "Escolha o artigo";
-  if (!(BASES as readonly string[]).includes(payload.basis)) return "Escolha como conta";
-  const factor = parseBuilderNumber(payload.factor, "1");
-  const fixed = parseBuilderNumber(payload.fixed, "0");
-  if (factor === null || fixed === null) return "Escreva números positivos (ex.: 2 ou 0,5)";
-  if (Number(factor) === 0 && Number(fixed) === 0) return "A quantidade não pode ser zero";
+  const spec = parseSpec(payload);
+  if (typeof spec === "string") return spec;
   let margin: string | null = null;
   if (payload.margin.trim() !== "") {
     const parsed = percentToFraction(payload.margin);
     if (!parsed.ok) return parsed.message;
     margin = parsed.fraction;
   }
-  const spec: BuilderSpec = { basis: payload.basis as BuilderSpec["basis"], factor, fixed };
   return { source: payload.source, itemId: payload.itemId, spec, margin };
 }
 
-export async function setValueCostAction(
-  productId: string,
-  versionId: string,
-  productOptionId: string,
-  valueId: string,
-  payload: CostPayload | null,
-): Promise<BuilderState> {
-  const session = await guard(productId, versionId, productOptionId, valueId);
-  if (!session) return INVALID;
-  const input = payload ? parseCost(payload) : null;
-  if (typeof input === "string") return { ok: false, message: input };
-  const result = await setValueCost(versionId, productOptionId, valueId, input);
-  log.info("builder.value_cost", {
-    productId,
-    valueId,
-    set: Boolean(input),
-    userId: session.user.id,
-  });
-  return done(productId, result);
+/** Como conta: linear (fixo + fator × base) ou por escalões (validados com Zod). */
+function parseSpec(payload: CostPayload): BuilderSpec | string {
+  if (payload.mode === "tiers") {
+    const parsed = tierSpecSchema.safeParse({
+      mode: "tiers",
+      basis: payload.basis,
+      bands: payload.bands,
+      above: payload.above,
+    });
+    if (!parsed.success) return parsed.error.issues[0]?.message ?? "Escreva os escalões a subir";
+    return parsed.data;
+  }
+  if (payload.mode !== undefined && payload.mode !== "linear") return "Escolha como conta";
+  if (!(BASES as readonly string[]).includes(payload.basis)) return "Escolha como conta";
+  const factor = parseBuilderNumber(payload.factor, "1");
+  const fixed = parseBuilderNumber(payload.fixed, "0");
+  if (factor === null || fixed === null) return "Escreva números positivos (ex.: 2 ou 0,5)";
+  if (Number(factor) === 0 && Number(fixed) === 0) return "A quantidade não pode ser zero";
+  return { basis: payload.basis as BuilderSpec["basis"], factor, fixed };
 }
 
 export async function saveBaseLineAction(
@@ -248,15 +190,66 @@ export async function removeBaseLineAction(
   return done(productId, await removeBaseLine(versionId, lineId));
 }
 
-export async function copyDivisionAction(
+// ── Assistente: «leva medidas» e opções da biblioteca ───────────────────────
+
+export async function setHasMeasuresAction(
   productId: string,
   versionId: string,
-  fromProductOptionId: string,
+  hasMeasures: boolean,
 ): Promise<BuilderState> {
-  const session = await guard(productId, versionId, fromProductOptionId);
+  const session = await guard(productId, versionId);
+  if (!session || typeof hasMeasures !== "boolean") return INVALID;
+  const result = await setHasMeasures(versionId, hasMeasures);
+  log.info("builder.has_measures", { productId, versionId, hasMeasures, userId: session.user.id });
+  return done(productId, result);
+}
+
+export async function attachLibraryOptionAction(
+  productId: string,
+  versionId: string,
+  optionId: string,
+): Promise<BuilderState> {
+  const session = await guard(productId, versionId, optionId);
   if (!session) return INVALID;
-  const result = await copyDivision(versionId, fromProductOptionId);
-  log.info("builder.division_copied", { productId, fromProductOptionId, userId: session.user.id });
-  if (result.ok) translateInBackground();
+  const result = await attachLibraryOption(versionId, optionId);
+  log.info("builder.option_attached", { productId, versionId, optionId, userId: session.user.id });
+  return done(productId, result);
+}
+
+const offeredSchema = z.object({
+  allowed: z.array(z.uuid()).max(500),
+  defaultValueId: z.uuid().nullable(),
+});
+
+export async function setOfferedValuesAction(
+  productId: string,
+  versionId: string,
+  productOptionId: string,
+  allowed: string[],
+  defaultValueId: string | null,
+): Promise<BuilderState> {
+  const session = await guard(productId, versionId, productOptionId);
+  if (!session) return INVALID;
+  const parsed = offeredSchema.safeParse({ allowed, defaultValueId });
+  if (!parsed.success) return INVALID;
+  const result = await setOfferedValues(
+    versionId,
+    productOptionId,
+    [...new Set(parsed.data.allowed)],
+    parsed.data.defaultValueId,
+  );
+  log.info("builder.values_offered", { productId, productOptionId, userId: session.user.id });
+  return done(productId, result);
+}
+
+export async function moveChoiceOptionAction(
+  productId: string,
+  versionId: string,
+  productOptionId: string,
+  direction: -1 | 1,
+): Promise<BuilderState> {
+  const session = await guard(productId, versionId, productOptionId);
+  if (!session || (direction !== -1 && direction !== 1)) return INVALID;
+  const result = await moveChoiceOption(versionId, productOptionId, direction);
   return done(productId, result);
 }

@@ -269,6 +269,10 @@ export function ExpressionInput({
           <li>
             <span className="font-mono">sqrt(…)</span> é a raiz quadrada (ex.: a diagonal).
           </li>
+          <li>
+            <span className="font-mono">escaloes(L * H; 15; 2; 30; 5; 8)</span> conta por escalões:
+            2 até 15 m², 5 até 30 m², 8 acima (o «até» conta no escalão).
+          </li>
         </ul>
       </Help>
     </div>
