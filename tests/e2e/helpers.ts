@@ -48,8 +48,10 @@ export async function createSector(page: Page, name: string) {
     await page.getByLabel("Margem da secção nova, em percentagem").fill("35");
   } else {
     await emptyName.fill(name);
-    await page.getByLabel("Custo por hora", { exact: true }).fill("23,50");
-    await page.getByLabel("Margem", { exact: true }).fill("35");
+    // Os rótulos incluem a unidade («Custo por hora €/h»): procura pelo nome do campo.
+    const emptyForm = page.locator("form").filter({ has: emptyName });
+    await emptyForm.locator('input[name="rate"]').fill("23,50");
+    await emptyForm.locator('input[name="margin"]').fill("35");
   }
   await page.getByRole("button", { name: "Criar secção" }).click();
   await expect(page.locator(`input[value="${name}"]`)).toBeVisible();
