@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "cn";
 import {
+  BookOpen,
   ClipboardList,
   FolderTree,
   Languages,
@@ -40,7 +41,13 @@ export type NavGroup = { group: string | null; items: NavItem[] };
 
 /** Navegação agrupada pelo trabalho: vendas, catálogo pela ordem em que se cria, custos e configuração. */
 export const NAV_GROUPS: NavGroup[] = [
-  { group: null, items: [{ href: "/admin", label: "Painel", icon: LayoutDashboard }] },
+  {
+    group: null,
+    items: [
+      { href: "/admin", label: "Painel", icon: LayoutDashboard },
+      { href: "/admin/guia", label: "Guia", icon: BookOpen },
+    ],
+  },
   {
     group: "Vendas",
     items: [

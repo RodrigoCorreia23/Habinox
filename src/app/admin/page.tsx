@@ -130,7 +130,16 @@ function SetupPanel({ steps }: { steps: Step[] }) {
     <Section
       id="montar"
       title="Montar a loja"
-      description="Os passos para pôr o primeiro produto à venda. Este bloco desaparece quando houver um produto na loja."
+      description={
+        <>
+          Os passos para pôr o primeiro produto à venda. Este bloco desaparece quando houver um
+          produto na loja. Passo a passo, com cada botão explicado, no{" "}
+          <Link href="/admin/guia" className="link-admin">
+            Guia
+          </Link>
+          .
+        </>
+      }
     >
       <Panel>
         <div className="mb-5 flex items-center gap-4">
