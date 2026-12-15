@@ -2,7 +2,7 @@
 
 > Documento vivo. **Atualizar no fim de cada sessão de trabalho** (secções 2, 6 e 7).
 > O `CLAUDE.md` tem o contexto de negócio, as decisões e as regras; este ficheiro tem
-> **o que já está feito, como está feito e o que falta**. Última atualização: 2026-11-30.
+> **o que já está feito, como está feito e o que falta**. Última atualização: 2026-12-15.
 
 ---
 
@@ -15,7 +15,11 @@
 > **passo das medidas** (commit `180427f`) e do **construtor de produto** (commit `11793c1`). O detalhe de cada peça está na secção 6 ("Fase 1");
 > o histórico em `git log`.
 
-### Retomar aqui (última sessão: 2026-11-30)
+### Retomar aqui (última sessão: 2026-12-15)
+
+- **2026-12-15, Mac novo:** nvm + Node 24 + pnpm 12, Docker Desktop, `.env.local` novo (variáveis vazias comentadas: o `src/env.ts` recusa `KEY=` vazio), BD com seed e `db:demo`. **Guia do backoffice** (`/admin/guia`, item «Guia» no menu, ligação no bloco «Montar a loja» do Painel): tutorial passo a passo por capítulos (custos → categorias → opções → assistente de produto → encomendas → clientes → traduções → parâmetros → problemas frequentes). Conteúdo em `src/app/admin/guia/content.tsx`, com os nomes reais dos botões: **se um botão mudar de nome, atualizar o guia**. Sem commit.
+
+#### Sessão anterior (2026-11-30)
 
 - **Feito e enviado (2026-11-26):**
   - Admin que abre «A minha conta» na loja vai para `/admin` (`41a1ff8`). É o que acontece logo a seguir ao login.
