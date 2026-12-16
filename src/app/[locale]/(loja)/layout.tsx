@@ -34,6 +34,7 @@ export default async function ShopLayout({ children }: LayoutProps<"/[locale]">)
             </Link>
             <Link
               href="/carrinho"
+              data-cart-target
               aria-label={t("nav.cartCount", { count })}
               className="hover:text-night-text flex min-h-11 items-center gap-2"
             >
@@ -41,7 +42,8 @@ export default async function ShopLayout({ children }: LayoutProps<"/[locale]">)
               {count > 0 && (
                 <span
                   aria-hidden
-                  className="bg-amber text-on-amber min-w-5 rounded-full px-1.5 text-center font-mono text-xs leading-5"
+                  data-cart-count
+                  className="bg-amber text-on-amber inline-block min-w-5 rounded-full px-1.5 text-center font-mono text-xs leading-5"
                 >
                   {count}
                 </span>

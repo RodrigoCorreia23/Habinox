@@ -16,6 +16,7 @@ import { formatEuros } from "@/lib/money";
 import { measureFormat, normalizeNumberInput } from "@/lib/number-input";
 import { nearestSteps, resolveConfig } from "@/lib/options";
 import { viewerColor } from "@/lib/viewer-color";
+import { flyToCart } from "./fly-to-cart";
 import { PhotoGallery } from "./photo-gallery";
 import { useWebgl } from "./use-browser";
 import type { AddResult } from "@/server/store/cart";
@@ -342,13 +343,15 @@ export function Configurator({
           <button
             type="button"
             disabled={!canAddToCart || !showQuote || adding}
-            onClick={async () => {
+            onClick={async (event) => {
               if (!canAddToCart) return;
+              const button = event.currentTarget;
               setAdding(true);
               setAdded(null);
               const result = await addToCartAction(productId, locale, input, 1).catch(() => null);
               setAdded(result ?? { ok: false, reason: "invalid" });
               setAdding(false);
+              if (result?.ok) flyToCart(button, photos[0] ?? null, result.count);
             }}
             className="bg-amber text-on-amber hover:bg-amber-hover focus-visible:outline-night-text min-h-[60px] w-full px-6 text-base font-medium outline-offset-3 focus-visible:outline-2 disabled:opacity-50"
           >

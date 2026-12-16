@@ -17,6 +17,8 @@
 
 ### Retomar aqui (última sessão: 2026-12-16)
 
+- **2026-12-16, animação ao adicionar ao carrinho (pedido do Rodrigo: «parece que não funcionou»):** depois de o servidor confirmar, a fotografia principal do produto (ou um ponto âmbar) voa do botão até ao «Carrinho» do cabeçalho e o contador salta; com o cabeçalho fora do ecrã aparece uma cópia do carrinho no topo, com o número que o servidor devolve (`AddResult.count`). Movimento reduzido: só o salto. `src/components/shop/fly-to-cart.ts` (Web Animations, sem dependências); o cabeçalho marca `data-cart-target`/`data-cart-count` em `(loja)/layout.tsx`. Visto no browser nos dois casos.
+
 - **2026-12-16, várias fotografias por produto (pedido do Rodrigo no ensaio da hotte):**
   - **Loja:** na página do produto, a vista tem as pílulas **«Fotografias · Desenho · 3D»** (só as que existem) e abre nas fotografias quando há. Cada fotografia aparece inteira no palco 4:3 (sem recorte, ao alto ou ao baixo), com miniaturas por baixo (rato, dedo ou setas). Também em «Ver como o cliente». Open Graph e JSON-LD levam todas. `src/components/shop/photo-gallery.tsx`; textos nas 7 línguas.
   - **Backoffice, passo 1 (e Avançado):** «Fotografias» substitui a «Imagem»: **Acrescentar fotografias** (várias de uma vez, até 12; verificadas no browser e no servidor como antes), setas para mudar a ordem, **Passar a principal**, **Remover** e o ponto de foco clicando na principal. As fotografias não têm versões: mudam logo na loja. `src/components/admin/product-photos-field.tsx`, ações em `src/app/admin/produtos/photo-actions.ts`.

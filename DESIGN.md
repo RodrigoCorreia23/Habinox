@@ -152,6 +152,7 @@ Em ecrãs estreitos os títulos descem com `clamp()`; nunca ficam fixos.
 - Ícones: traço fino (1,5px), em linha. Sem ícones preenchidos nem emojis.
 - Movimento: imagens aproximam devagar no hover (`1.1s cubic-bezier(.16,1,.3,1)`); setas deslizam 4px. Tudo respeita `prefers-reduced-motion` (sem zoom, sem rotação automática no 3D).
 - Telemóvel: grelhas passam a 1 coluna; o mosaico de categorias fica em coluna com peças de 380px.
+- **Adicionar ao carrinho:** quando o servidor confirma, uma miniatura do produto (a fotografia principal; sem fotografia, um ponto âmbar) sai do botão e voa em arco até ao «Carrinho» do cabeçalho (1,5 s), encolhendo, e o contador dá um salto ao chegar. Se o cabeçalho já saiu do ecrã, aparece por um momento uma cópia do carrinho no canto de cima, com o número novo, que recebe a miniatura e desaparece. Com movimento reduzido, só o salto do contador (`src/components/shop/fly-to-cart.ts`).
 - **Passagem entre a página inicial e a categoria:** a fotografia do cartão viaja até à capa da categoria (1,6 s, `cubic-bezier(.65,0,.35,1)`) e o título e o conteúdo entram quando ela chega; o logótipo e «Loja» na categoria fazem o caminho inverso, com a capa a encolher até ao cartão. Sem animação com movimento reduzido.
 
 ---
