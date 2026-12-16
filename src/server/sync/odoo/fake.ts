@@ -53,6 +53,30 @@ export const SAMPLE_ARTICLES: readonly ErpArticle[] = [
     weightPerUnit: null,
     family: "Serviços externos",
   },
+  {
+    code: "CHI15",
+    name: "Chapa inox 304 1,5 mm",
+    unit: "m²",
+    cost: "42.0000",
+    weightPerUnit: "11.9000",
+    family: "Chapas",
+  },
+  {
+    code: "MEX800",
+    name: "Motor de extração 800 m³/h",
+    unit: "un",
+    cost: "165.0000",
+    weightPerUnit: null,
+    family: "Componentes",
+  },
+  {
+    code: "LEDK",
+    name: "Kit LED 24 V (fita 2 m + fonte)",
+    unit: "un",
+    cost: "38.0000",
+    weightPerUnit: null,
+    family: "Componentes",
+  },
   // Cores: como o Bruno as regista no Odoo ainda está por confirmar (preço por cor ou só o nome).
   {
     code: "RAL7016",

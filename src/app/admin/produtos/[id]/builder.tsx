@@ -216,15 +216,16 @@ function CostFields({
     parsedTiers?.success && ctx.versionId
       ? unusedTiersWarning(parsedTiers.data, tierRange(parsedTiers.data.basis, ctx.bounds))
       : null;
+  // Só descreve números que se podem gravar (ex.: «0,3 + 2» no fixo não é um número).
+  const linearFactor = parseBuilderNumber(payload.factor, "1");
+  const linearFixed = parseBuilderNumber(payload.fixed, "0");
   const spec: BuilderSpec | null = tiers
     ? parsedTiers?.success
       ? parsedTiers.data
       : null
-    : {
-        basis: payload.basis as Basis,
-        factor: payload.factor.replace(",", ".") || "1",
-        fixed: payload.fixed.replace(",", ".") || "0",
-      };
+    : linearFactor !== null && linearFixed !== null
+      ? { basis: payload.basis as Basis, factor: linearFactor, fixed: linearFixed }
+      : null;
 
   const changeHow = (value: string) => {
     if (value.startsWith("tiers:")) {
