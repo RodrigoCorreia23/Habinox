@@ -143,6 +143,19 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
           </>
         ),
       },
+      {
+        text: (
+          <>
+            Carregue no <B>nome de um artigo</B> para abrir a ficha: o custo, a margem, os produtos
+            que o usam e o <B>histórico de custos</B>.
+          </>
+        ),
+        detail: (
+          <>
+            O histórico mostra cada custo que veio do ERP, com a subida ou descida face ao anterior.
+          </>
+        ),
+      },
     ],
     link: { href: "/admin/materiais", label: "Abrir Materiais e custos" },
   },

@@ -153,3 +153,19 @@ export async function listMaterialUsage(): Promise<Map<string, ProductRef[]>> {
 export async function countMaterialUsage(id: string): Promise<number> {
   return (await listMaterialUsage()).get(id)?.length ?? 0;
 }
+
+/** Um artigo do ERP, para a ficha do material. */
+export async function getMaterial(id: string) {
+  const [row] = await db.select().from(materials).where(eq(materials.id, id));
+  return row ?? null;
+}
+
+/** Custos observados de um artigo (a sincronização só grava quando o custo muda). */
+export async function listCostHistory(id: string, limit = 200) {
+  return db
+    .select({ cost: materialCosts.cost, observedAt: materialCosts.observedAt })
+    .from(materialCosts)
+    .where(eq(materialCosts.materialId, id))
+    .orderBy(desc(materialCosts.observedAt))
+    .limit(limit);
+}

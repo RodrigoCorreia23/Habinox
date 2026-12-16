@@ -298,7 +298,9 @@ export default async function MaterialsPage({ searchParams }: PageProps<"/admin/
                                 : undefined
                             }
                           >
-                            {row.name}
+                            <Link href={`${PATH}/${row.id}`} className="link-admin">
+                              {row.name}
+                            </Link>
                           </p>
                           <p className="text-steel font-mono text-xs" title="Referência no ERP">
                             {row.erpCode}
