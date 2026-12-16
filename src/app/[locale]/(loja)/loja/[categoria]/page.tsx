@@ -9,7 +9,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CategoryBackLink } from "@/components/shop/category-back-link";
 import { Link } from "@/i18n/navigation";
 import { objectPosition } from "@/lib/images";
-import { categoryTransitionName, provisionalCategoryPhoto } from "@/lib/provisional-photos";
+import { CATEGORY_COVER_TRANSITION, provisionalCategoryPhoto } from "@/lib/provisional-photos";
 import { getStoreCategory } from "@/server/store/catalog";
 
 export async function generateMetadata({
@@ -54,7 +54,11 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
       {parent && (
         <>
           {" / "}
-          <Link href={`/loja/${parent.slug}`} className="hover:text-amber">
+          <Link
+            href={`/loja/${parent.slug}`}
+            className="hover:text-amber"
+            transitionTypes={["category-sub"]}
+          >
             {parent.name}
           </Link>
         </>
@@ -67,12 +71,9 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
       {/* Capa panorâmica (12:5 no backoffice): funde-se com o fundo em baixo e o título assenta nela. */}
       <div className="relative h-[clamp(440px,72vh,780px)] overflow-hidden">
         {/* A fotografia do cartão da página inicial viaja até aqui (mesmo nome dos dois
-            lados), já com os escurecimentos, para não aparecerem de repente no fim. */}
-        <ViewTransition
-          name={categoryTransitionName(category.slug)}
-          share="category-morph"
-          default="none"
-        >
+            lados), já com os escurecimentos, para não aparecerem de repente no fim. Entre
+            categoria e subcategoria, as duas capas têm o mesmo nome e fundem-se. */}
+        <ViewTransition name={CATEGORY_COVER_TRANSITION} share="category-morph" default="none">
           <div className="absolute inset-0">
             <Image
               src={cover}
@@ -116,6 +117,7 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
               <li key={child.id}>
                 <Link
                   href={`/loja/${child.slug}`}
+                  transitionTypes={["category-sub"]}
                   className="border-night-line-strong hover:border-amber hover:text-amber flex min-h-11 items-center rounded-full border px-5 text-sm"
                 >
                   {child.name}

@@ -315,6 +315,11 @@
 html:active-view-transition-type(category-open) .vt-category-enter {
   animation: 650ms cubic-bezier(0.16, 1, 0.3, 1) 850ms both vt-rise-in;
 }
+/* Entre categoria e subcategoria (pílulas e caminho no topo, "category-sub"): as
+   capas fundem-se no mesmo sítio e o título sobe a meio. */
+html:active-view-transition-type(category-sub) .vt-category-enter {
+  animation: 650ms cubic-bezier(0.16, 1, 0.3, 1) 600ms both vt-rise-in;
+}
 @keyframes vt-fade-out {
   to {
     opacity: 0;

@@ -8,6 +8,7 @@
 import Image from "next/image";
 import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
 import { clearCategoryReturn, peekCategoryReturn } from "@/components/shop/category-return";
+import { CATEGORY_COVER_TRANSITION } from "@/lib/provisional-photos";
 import { Link } from "@/i18n/navigation";
 import styles from "./home.module.css";
 
@@ -237,7 +238,7 @@ export function CategoryRails({
     >
       {/* A fotografia viaja até à capa da página da categoria (ViewTransition do React). */}
       <ViewTransition
-        name={opening === id ? item.transition : undefined}
+        name={opening === id ? CATEGORY_COVER_TRANSITION : undefined}
         share="category-morph"
         default="none"
       >

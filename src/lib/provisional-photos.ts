@@ -54,7 +54,15 @@ export function provisionalCategoryPhoto(slug: string): string {
   return PROVISIONAL_PHOTOS[hash % PROVISIONAL_PHOTOS.length]!;
 }
 
-/** Nome da passagem animada entre o cartão da página inicial e a capa da categoria. */
+/**
+ * Nome da passagem animada da capa da categoria. É sempre o mesmo: a capa tem-no
+ * sempre e, na página inicial, só o cartão que se abre (ou aquele a que se volta)
+ * o recebe. Assim a capa faz par com o cartão e também com a capa de outra
+ * categoria (categoria ↔ subcategoria).
+ */
+export const CATEGORY_COVER_TRANSITION = "categoria-capa";
+
+/** Identifica o cartão de cada categoria na página inicial (para a volta). */
 export function categoryTransitionName(slug: string): string {
   return `categoria-${slug.replace(/[^a-z0-9-]/gi, "-")}`;
 }
