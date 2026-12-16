@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { CategoryBackLink } from "@/components/shop/category-back-link";
+import { ProductCard } from "@/components/shop/product-card";
 import { Link } from "@/i18n/navigation";
 import { objectPosition } from "@/lib/images";
 import { CATEGORY_COVER_TRANSITION, provisionalCategoryPhoto } from "@/lib/provisional-photos";
@@ -133,35 +134,14 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
           <ul className="mt-16 grid gap-x-6 gap-y-[72px] sm:grid-cols-2 lg:grid-cols-3">
             {products.map((product) => (
               <li key={product.id}>
-                <Link
+                <ProductCard
                   href={`/loja/${product.categorySlug}/${product.slug}`}
-                  className="group block"
-                >
-                  {/* Sem imagem, fica o fundo de uma imagem a carregar (DESIGN.md › surface). */}
-                  <div className="bg-night-surface relative flex aspect-[4/5] items-end overflow-hidden p-6">
-                    {product.imageUrl && (
-                      <Image
-                        src={product.imageUrl}
-                        alt=""
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.04]"
-                        style={{ objectPosition: objectPosition(product.imageFocus) }}
-                      />
-                    )}
-                    <span className="bg-amber text-on-amber group-hover:bg-amber-hover relative px-5 py-3 text-sm font-medium">
-                      {t("category.configure")}
-                    </span>
-                  </div>
-                  <h2 className="font-display group-hover:text-amber mt-5 text-2xl font-normal transition-colors">
-                    {product.name}
-                  </h2>
-                  {product.description && (
-                    <p className="text-night-muted mt-2 line-clamp-2 text-sm">
-                      {product.description}
-                    </p>
-                  )}
-                </Link>
+                  name={product.name}
+                  description={product.description}
+                  imageUrl={product.imageUrl}
+                  imageFocus={product.imageFocus}
+                  configureLabel={t("category.configure")}
+                />
               </li>
             ))}
           </ul>

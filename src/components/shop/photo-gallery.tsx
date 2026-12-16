@@ -6,8 +6,9 @@
  * rato, o dedo ou as setas do teclado.
  */
 import Image from "next/image";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, useRef, useState, ViewTransition } from "react";
 import { useTranslations } from "next-intl";
+import { PRODUCT_PHOTO_TRANSITION } from "./product-transition";
 
 export function PhotoGallery({ photos, name }: { photos: string[]; name: string }) {
   const t = useTranslations("Shop.configurator");
@@ -37,17 +38,20 @@ export function PhotoGallery({ photos, name }: { photos: string[]; name: string 
 
   return (
     <div className="grid gap-3">
-      <figure className="bg-night-stage relative aspect-[4/3] w-full overflow-hidden">
-        <Image
-          key={src}
-          src={src}
-          alt={t("photoAlt", { name, n: index + 1 })}
-          fill
-          priority={index === 0}
-          sizes="(min-width: 1024px) 58vw, 100vw"
-          className="object-contain"
-        />
-      </figure>
+      {/* A fotografia do cartão da categoria viaja até aqui (product-card.tsx). */}
+      <ViewTransition name={PRODUCT_PHOTO_TRANSITION} share="product-morph" default="none">
+        <figure className="bg-night-stage relative aspect-[4/3] w-full overflow-hidden">
+          <Image
+            key={src}
+            src={src}
+            alt={t("photoAlt", { name, n: index + 1 })}
+            fill
+            priority={index === 0}
+            sizes="(min-width: 1024px) 58vw, 100vw"
+            className="object-contain"
+          />
+        </figure>
+      </ViewTransition>
       {photos.length > 1 && (
         <div
           role="group"
