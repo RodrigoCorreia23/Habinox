@@ -16,6 +16,7 @@ import {
   productInputSchema,
   productOptionInputSchema,
   removeVersionOption,
+  setProductArchived,
   updateProduct,
   updateVersionOption,
 } from "@/server/catalog/products";
@@ -221,4 +222,37 @@ export async function confirmAndPublishAction(productId: string, versionId: stri
   await setFlash("ok", "Publicado. Já está na loja.");
   revalidatePath(PATH);
   revalidatePath(`${PATH}/${productId}`);
+}
+
+/**
+ * Arquivar ou repor um produto (Zona de perigo do passo «Produto»). O resultado
+ * chega num toast (setFlash) quando a página se atualiza.
+ */
+export async function archiveProductAction(
+  productId: string,
+  archive: boolean,
+): Promise<{ ok: boolean; message: string }> {
+  const session = await requireAdmin(PATH);
+  if (!uuid.safeParse(productId).success) return { ok: false, message: "Pedido inválido" };
+  const result = await setProductArchived(productId, archive);
+  if (!result.ok) {
+    await setFlash("danger", result.message);
+    return result;
+  }
+  log.info(archive ? "product.archived" : "product.restored", {
+    productId,
+    published: result.published,
+    userId: session.user.id,
+  });
+  revalidatePath(PATH);
+  revalidatePath(`${PATH}/${productId}`);
+  const message = archive
+    ? result.published
+      ? "Produto arquivado. Já não aparece na loja."
+      : "Produto arquivado."
+    : result.published
+      ? "Produto reposto. Voltou à loja como estava."
+      : "Produto reposto.";
+  await setFlash("ok", message);
+  return { ok: true, message };
 }

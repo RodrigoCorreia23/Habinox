@@ -455,7 +455,9 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         <>
           Para mudar um produto que já está na loja, carregue em <B>Fazer alterações</B>: cria uma
           cópia em preparação, e a loja continua com a versão antiga até publicar a nova. Quem já
-          tinha o produto no carrinho mantém o preço que viu durante a validade do orçamento.
+          tinha o produto no carrinho mantém o preço que viu durante a validade do orçamento. Para
+          tirar um produto da loja sem o apagar, use <B>Arquivar produto</B>, na Zona de perigo do
+          passo 1; <B>Repor produto</B> devolve-o tal como estava.
         </>
       ),
     },

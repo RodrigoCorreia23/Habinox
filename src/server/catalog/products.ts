@@ -39,6 +39,7 @@ import {
   suggestVarName,
   systemMeasureChangeError,
 } from "@/lib/options";
+import { productArchiveProblem } from "@/lib/product-archive";
 import { SLUG_PATTERN } from "@/lib/slug";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -395,6 +396,39 @@ export async function getProduct(id: string) {
   const working = versions.find((version) => version.status !== "published") ?? null;
   const published = versions.find((version) => version.id === product.publishedVersionId) ?? null;
   return { product, versions, working, published };
+}
+
+/**
+ * Arquivar (true) ou repor (false) um produto. Nunca apaga: orçamentos, carrinhos e
+ * encomendas apontam para ele. A versão publicada fica, por isso repor devolve-o à
+ * loja tal como estava. Arquivar duas vezes mantém a data da primeira.
+ */
+export async function setProductArchived(
+  id: string,
+  archive: boolean,
+): Promise<{ ok: true; published: boolean } | { ok: false; message: string }> {
+  const [row] = await db
+    .select({
+      archivedAt: products.archivedAt,
+      publishedVersionId: products.publishedVersionId,
+      categoryArchivedAt: categories.archivedAt,
+      categoryName: categories.name,
+    })
+    .from(products)
+    .innerJoin(categories, eq(categories.id, products.categoryId))
+    .where(eq(products.id, id));
+  if (!row) return { ok: false, message: "Produto não encontrado." };
+  const problem = productArchiveProblem({
+    archive,
+    categoryArchived: row.categoryArchivedAt !== null,
+    categoryName: row.categoryName.pt,
+  });
+  if (problem) return { ok: false, message: problem };
+  await db
+    .update(products)
+    .set({ archivedAt: archive ? (row.archivedAt ?? new Date()) : null })
+    .where(eq(products.id, id));
+  return { ok: true, published: row.publishedVersionId !== null };
 }
 
 /** Versão editável ou null. Mexer numa versão validada devolve-a a rascunho. */

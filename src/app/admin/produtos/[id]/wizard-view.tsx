@@ -34,6 +34,7 @@ import { checkVersionIssues, listRules } from "@/server/catalog/rules";
 import type { IssueWhere, VersionIssue } from "@/server/catalog/version-check";
 import { getVatRate } from "@/server/settings";
 import { createDraftAction } from "../actions";
+import { ArchiveProductButton, RestoreProductButton } from "../archive-zone";
 import { ProductForm } from "../forms";
 import type { OptionInfo } from "../formula-forms";
 import { computePreview, sampleInput } from "../preview";
@@ -191,7 +192,11 @@ export async function WizardView({
   });
   const ruleScope = { productId: product.id, versionId: shown.id };
   const category = categories.find((candidate) => candidate.id === product.categoryId);
-  const shopHref = published && category ? `/pt/loja/${category.slug}/${product.slug}` : null;
+  // Arquivado: não está na loja, mesmo com versão publicada (volta com ela ao repor).
+  const shopHref =
+    published && category && !product.archivedAt
+      ? `/pt/loja/${category.slug}/${product.slug}`
+      : null;
   const lineAnchor = (index: number | null) => {
     const id = index === null ? undefined : lines[index]?.line.id;
     return id ? `#linha-${id}` : "";
@@ -358,6 +363,27 @@ export async function WizardView({
             limits={systemLimits}
           />
         </Panel>
+        {!product.archivedAt && (
+          <section
+            aria-labelledby="zona-de-perigo"
+            className="border-danger-line bg-surface grid gap-3 rounded-[2px] border p-5 lg:col-span-2"
+          >
+            <h3 id="zona-de-perigo" className="text-ink text-[15px]/[22px] font-semibold">
+              Zona de perigo
+            </h3>
+            <p className="text-steel max-w-[68ch] text-sm">
+              Arquivar tira o produto da loja sem apagar nada: encomendas, orçamentos e versões
+              ficam. Pode repô-lo quando quiser.
+            </p>
+            <div>
+              <ArchiveProductButton
+                productId={product.id}
+                name={product.name.pt}
+                published={Boolean(published)}
+              />
+            </div>
+          </section>
+        )}
       </div>
     );
   } else if (step === 2 || step === 3) {
@@ -604,18 +630,25 @@ export async function WizardView({
             title={product.name.pt}
             status={
               <>
-                <VersionStatusBadge status={shown.status as VersionStatus} />
-                {product.archivedAt && <StatusBadge tone="quiet">Arquivado</StatusBadge>}
+                {product.archivedAt ? (
+                  <StatusBadge tone="quiet">Arquivado</StatusBadge>
+                ) : (
+                  <VersionStatusBadge status={shown.status as VersionStatus} />
+                )}
               </>
             }
             description={
               <>
                 {category?.label ?? "Sem categoria"} · versão {shown.version}
-                {working && published && ` · Na loja: versão ${published.version}`}
+                {working &&
+                  published &&
+                  !product.archivedAt &&
+                  ` · Na loja: versão ${published.version}`}
                 {!published && " · Ainda não está na loja"}
-                {!working && published?.publishedAt && (
+                {!working && published?.publishedAt && !product.archivedAt && (
                   <> · Na loja desde {formatDateTime(published.publishedAt)}</>
                 )}
+                {product.archivedAt && <> · Arquivado a {formatDateTime(product.archivedAt)}</>}
               </>
             }
             actions={
@@ -660,6 +693,16 @@ export async function WizardView({
                 </Link>
               </div>
               <p className="text-steel max-w-[68ch] text-sm">{STEP_INTRO[step]}</p>
+              {product.archivedAt && (
+                <Notice
+                  tone="info"
+                  title="Este produto está arquivado"
+                  action={<RestoreProductButton productId={product.id} />}
+                >
+                  Não aparece na loja
+                  {published ? `; ao repor, volta com a versão ${published.version}` : ""}.
+                </Notice>
+              )}
               {blockedNotice && <Notice tone="warn">{blockedNotice}</Notice>}
               {!editable && (
                 <Notice tone="info" action={draftForm("outline")}>

@@ -36,6 +36,7 @@ import { getProduct, listLeafCategories, listVersionOptions } from "@/server/cat
 import { checkVersion, listRules } from "@/server/catalog/rules";
 import { getVatRate } from "@/server/settings";
 import { createDraftAction, moveOptionAction, removeOptionAction } from "../actions";
+import { ArchiveProductButton, RestoreProductButton } from "../archive-zone";
 import { moveFormulaItemAction, removeFormulaItemAction } from "../formula-actions";
 import {
   ConsumablesForm,
@@ -130,7 +131,11 @@ export default async function ProductPage({
   ]);
 
   const category = categories.find((candidate) => candidate.id === product.categoryId);
-  const shopHref = published && category ? `/pt/loja/${category.slug}/${product.slug}` : null;
+  // Arquivado: não está na loja, mesmo com versão publicada (volta com ela ao repor).
+  const shopHref =
+    published && category && !product.archivedAt
+      ? `/pt/loja/${category.slug}/${product.slug}`
+      : null;
 
   // ── Opções, regras e o exemplo ──────────────────────────────────────────
   const optionInfo: OptionInfo[] = (model?.meta ?? []).map((option) => ({
@@ -576,18 +581,25 @@ export default async function ProductPage({
             title={product.name.pt}
             status={
               <>
-                {shown && <VersionStatusBadge status={shown.status as VersionStatus} />}
-                {product.archivedAt && <StatusBadge tone="quiet">Arquivado</StatusBadge>}
+                {product.archivedAt ? (
+                  <StatusBadge tone="quiet">Arquivado</StatusBadge>
+                ) : (
+                  shown && <VersionStatusBadge status={shown.status as VersionStatus} />
+                )}
               </>
             }
             description={
               <>
                 {category?.label ?? "Sem categoria"}
-                {working && published && ` · Na loja: versão ${published.version}`}
+                {working &&
+                  published &&
+                  !product.archivedAt &&
+                  ` · Na loja: versão ${published.version}`}
                 {!published && " · Ainda não está na loja"}
-                {!working && published?.publishedAt && (
+                {!working && published?.publishedAt && !product.archivedAt && (
                   <> · Na loja desde {formatDateTime(published.publishedAt)}</>
                 )}
+                {product.archivedAt && <> · Arquivado a {formatDateTime(product.archivedAt)}</>}
                 {!product.imageUrl && (
                   <>
                     {" · "}
@@ -660,6 +672,32 @@ export default async function ProductPage({
                   />
                 </Panel>
               </div>
+              {product.archivedAt ? (
+                <Notice
+                  tone="info"
+                  title="Este produto está arquivado"
+                  action={<RestoreProductButton productId={product.id} />}
+                  className="mt-6"
+                >
+                  Não aparece na loja
+                  {published ? `; ao repor, volta com a versão ${published.version}` : ""}.
+                </Notice>
+              ) : (
+                <div className="border-danger-line bg-surface mt-6 grid gap-3 rounded-[2px] border p-5">
+                  <h3 className="text-ink text-[15px]/[22px] font-semibold">Zona de perigo</h3>
+                  <p className="text-steel max-w-[68ch] text-sm">
+                    Arquivar tira o produto da loja sem apagar nada: encomendas, orçamentos e
+                    versões ficam. Pode repô-lo quando quiser.
+                  </p>
+                  <div>
+                    <ArchiveProductButton
+                      productId={product.id}
+                      name={product.name.pt}
+                      published={Boolean(published)}
+                    />
+                  </div>
+                </div>
+              )}
             </Section>
 
             {/* ── Configuração e preço: muda na loja só ao publicar ── */}
