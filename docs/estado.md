@@ -148,6 +148,7 @@
 - **NIPC, conservatória/matrícula e capital social** (páginas legais); revisão dos textos legais por jurista.
 - **Números** de clientes e toneladas da página inicial (retirados por serem provisórios).
 - **Cores no Odoo:** em que família estão, e se o preço do artigo da cor é a lacagem completa por m² ou só o acréscimo.
+- **Lacagem, os dois lados (2026-12-16):** perguntar «O preço da lacagem que vai pôr no sistema é por m² de portão (largura × altura), já com os dois lados? E muda entre portão de barras e de chapa?». O motor conta o m² como `L × H` (um lado); se o preço não incluir os dois lados, ou variar com o enchimento, dobra-se o valor, separa-se por tipo ou usa-se uma linha `2 × L × H` no Avançado. No 3D a cor já aparece nos dois lados.
 - **Pendentes da reunião:** preço fixo por intervalo de medida; regra de transporte; prazo para expirar encomendas não pagas (o job já existe, desligado: `settings.order_expiry_days`); diferença aceitável face a orçamentos reais antes de validar um produto.
 
 ### Regras de trabalho neste repositório
