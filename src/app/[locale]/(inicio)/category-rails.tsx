@@ -6,19 +6,36 @@
  * o rato e com o teclado mostra sempre a categoria em foco. Passado do protótipo.
  */
 import Image from "next/image";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, ViewTransition } from "react";
+import { clearCategoryReturn, peekCategoryReturn } from "@/components/shop/category-return";
 import { Link } from "@/i18n/navigation";
 import styles from "./home.module.css";
 
 export interface RailTile {
   key: string;
   href: string;
+  /** Nome da passagem animada até à capa da categoria (o mesmo nos dois lados). */
+  transition: string;
   name: string;
   sub: string;
   image: string;
   /** object-position do recorte (ponto de foco marcado no backoffice). */
   position: string;
 }
+
+/** Cartão (da primeira cópia, a que está à vista antes de a fila andar) da categoria de onde se volta. */
+function returningTile(rows: RailTile[][]): string | null {
+  const name = peekCategoryReturn();
+  if (!name) return null;
+  for (const [i, items] of rows.entries()) {
+    const k = fill(items).findIndex((item) => item.transition === name);
+    if (k >= 0) return `${i}-a-${k}`;
+  }
+  return null;
+}
+
+/** Tempo da viagem da capa até ao cartão (globals.css, .category-morph), com folga. */
+const RETURN_MS = 1700;
 
 /** Repete as peças até a fila encher bem o ecrã (com poucas categorias o ciclo teria buracos). */
 function fill(tiles: RailTile[]): RailTile[] {
@@ -41,6 +58,11 @@ export function CategoryRails({
 }) {
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [paused, setPaused] = useState(false);
+  // Só um cartão leva o nome da passagem: as filas repetem os cartões e dois
+  // elementos com o mesmo nome anulam a animação. Ao voltar da página de uma
+  // categoria, é o cartão dela, desde o primeiro render, para a capa encolher até ele.
+  const [opening, setOpening] = useState<string | null>(() => returningTile(rows));
+  const returning = useRef(peekCategoryReturn() !== null);
   const pausedRef = useRef(false);
   useEffect(() => {
     pausedRef.current = paused;
@@ -184,9 +206,17 @@ export function CategoryRails({
         r.rail.style.transform = `translate3d(${r.x.toFixed(2)}px, 0, 0)`;
       }
     };
-    raf = requestAnimationFrame(run);
+    // Ao voltar de uma categoria, a fila fica parada até a capa aterrar no cartão
+    // (senão o cartão foge a meio da viagem).
+    const startDelay = returning.current ? RETURN_MS : 0;
+    clearCategoryReturn();
+    const start = setTimeout(() => {
+      lastT = performance.now();
+      raf = requestAnimationFrame(run);
+    }, startDelay);
 
     return () => {
+      clearTimeout(start);
       cancelAnimationFrame(raf);
       observer.disconnect();
       container?.removeEventListener("click", blockClick, true);
@@ -194,23 +224,32 @@ export function CategoryRails({
     };
   }, []);
 
-  const tile = (item: RailTile, index: number, copy: boolean) => (
+  const tile = (item: RailTile, id: string, copy: boolean) => (
     <Link
-      key={`${item.key}-${index}`}
+      key={id}
       href={item.href}
       className={styles.tile}
       draggable={false}
       // a segunda cópia só serve para o ciclo não ter emenda: fora do teclado e dos leitores
       tabIndex={copy ? -1 : undefined}
+      onClick={() => setOpening(id)}
+      transitionTypes={["category-open"]}
     >
-      <Image
-        src={item.image}
-        alt=""
-        fill
-        sizes="(max-width: 760px) 68vw, 28vw"
-        draggable={false}
-        style={{ objectPosition: item.position }}
-      />
+      {/* A fotografia viaja até à capa da página da categoria (ViewTransition do React). */}
+      <ViewTransition
+        name={opening === id ? item.transition : undefined}
+        share="category-morph"
+        default="none"
+      >
+        <Image
+          src={item.image}
+          alt=""
+          fill
+          sizes="(max-width: 760px) 68vw, 28vw"
+          draggable={false}
+          style={{ objectPosition: item.position }}
+        />
+      </ViewTransition>
       <div>
         <b>{item.name}</b>
         <span>{item.sub}</span>
@@ -244,10 +283,10 @@ export function CategoryRails({
             >
               <div className={styles.rail}>
                 <div className={styles.set}>
-                  {set.map((item, k) => tile(item, k, k >= items.length))}
+                  {set.map((item, k) => tile(item, `${i}-a-${k}`, k >= items.length))}
                 </div>
                 <div className={styles.set} aria-hidden="true">
-                  {set.map((item, k) => tile(item, k, true))}
+                  {set.map((item, k) => tile(item, `${i}-b-${k}`, true))}
                 </div>
               </div>
             </div>

@@ -283,3 +283,54 @@
   inherits: true;
   initial-value: #e8c37a;
 }
+
+/* Loja: da página inicial para a categoria, a fotografia do cartão viaja até à capa
+   (ViewTransition do React, share="category-morph") e o resto da página troca por
+   baixo dela, devagar. Sem suporte no browser, a página muda sem animação. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.category-morph) {
+  animation-duration: 1600ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+  overflow: clip;
+}
+/* O cartão e a capa têm proporções diferentes: recortar, não esticar. A fotografia
+   do cartão dá lugar à da capa já no fim da viagem. */
+::view-transition-old(.category-morph),
+::view-transition-new(.category-morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  overflow: clip;
+  animation-duration: 1600ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
+}
+::view-transition-old(root) {
+  animation: 600ms cubic-bezier(0.4, 0, 1, 1) both vt-fade-out;
+}
+/* O título e o conteúdo da categoria entram quando a fotografia está a chegar; só
+   nesta passagem (o cartão marca-a como "category-open"). Acaba antes da viagem
+   (1 600 ms), porque a regra deixa de valer quando a passagem termina. */
+html:active-view-transition-type(category-open) .vt-category-enter {
+  animation: 650ms cubic-bezier(0.16, 1, 0.3, 1) 850ms both vt-rise-in;
+}
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}

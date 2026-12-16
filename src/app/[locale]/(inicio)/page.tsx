@@ -6,6 +6,7 @@ import { LegalLinks } from "@/components/shop/legal-links";
 import { LocaleSwitcher } from "@/components/shop/locale-switcher";
 import { Link } from "@/i18n/navigation";
 import { objectPosition } from "@/lib/images";
+import { categoryTransitionName, provisionalCategoryPhoto } from "@/lib/provisional-photos";
 import { getSession } from "@/server/auth/session";
 import { cartItemCount } from "@/server/store/cart";
 import { firstPublishedProductPath, listStoreCategories } from "@/server/store/catalog";
@@ -36,26 +37,6 @@ function Words({ text }: { text: string }) {
       </span>
     ));
 }
-
-/**
- * Fotografias PROVISÓRIAS das categorias (Unsplash, ilustrativas, do protótipo):
- * usadas enquanto a categoria não tem imagem própria. Trocar pelas fotografias das
- * obras da Habinox antes de abrir a loja.
- */
-const PROVISIONAL_PHOTOS = [
-  "portao-geometrico",
-  "escada-corrimao-luz",
-  "guarda-varanda",
-  "chamine-chapeus",
-  "caixa-correio",
-  "portao-correr-cinza",
-  "portao-pedonal",
-  "escada-caracol",
-  "guarda-preta",
-  "portao-ripas",
-  "escada-madeira-luz",
-  "portao-perfurado",
-].map((name) => `/home/provisorio/${name}.webp`);
 
 /** Momentos do percurso (fração do scroll) em que cada bloco aparece e sai. */
 const BLOCKS = {
@@ -93,14 +74,15 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[lo
     firstPublishedProductPath(),
   ]);
   const count = cart ? await cartItemCount(cart.id) : 0;
-  const tiles: RailTile[] = categories.map((category, i) => ({
+  const tiles: RailTile[] = categories.map((category) => ({
     key: category.id,
     href: `/loja/${category.slug}`,
+    transition: categoryTransitionName(category.slug),
     name: category.name,
     sub:
       category.description?.split(/(?<=\.)\s/)[0] ??
       t("catalog.models", { count: category.productCount }),
-    image: category.imageUrl ?? PROVISIONAL_PHOTOS[i % PROVISIONAL_PHOTOS.length]!,
+    image: category.imageUrl ?? provisionalCategoryPhoto(category.slug),
     position: objectPosition(category.imageUrl ? category.imageFocus : null),
   }));
   // Duas filas, alternando as categorias (como no protótipo).

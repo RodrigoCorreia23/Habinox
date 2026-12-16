@@ -26,6 +26,14 @@ const DOCK_MS = 2200; // viagem do nome até ao logótipo do cabeçalho
 
 type Route = "inicio" | "loja" | "entrar";
 
+/**
+ * A abertura (o nome a respirar, a viagem até ao cabeçalho, os degraus a acender)
+ * só corre na primeira vez que a página inicial aparece nesta visita. Ao voltar de
+ * outra página do site (ex.: de uma categoria, com a capa a encolher até ao cartão),
+ * a página aparece logo pronta.
+ */
+let openedBefore = false;
+
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (a: number, b: number, x: number) => {
@@ -67,8 +75,8 @@ export function HomeScene({ labels }: { labels: { text: string; at: number }[] }
   const scrimRight = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLElement>(null);
   const labelsRef = useRef<HTMLOListElement>(null);
-  const [ready, setReady] = useState(false);
-  const [docked, setDocked] = useState(false);
+  const [ready, setReady] = useState(() => openedBefore);
+  const [docked, setDocked] = useState(() => openedBefore);
   const wordRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -108,7 +116,9 @@ export function HomeScene({ labels }: { labels: { text: string; at: number }[] }
       }
     };
     showLogin(route === "entrar");
-    let skipWave = false;
+    const quick = openedBefore;
+    openedBefore = true;
+    let skipWave = quick;
 
     const setHeroIn = (value: boolean) => hero?.toggleAttribute("data-in", value);
     if (!scrolly) {
@@ -514,12 +524,16 @@ export function HomeScene({ labels }: { labels: { text: string; at: number }[] }
       finish();
       setHeroIn(route === "loja");
     }, 10000);
-    const minimum = new Promise((done) => setTimeout(done, SPLASH_MIN_MS));
+    if (quick) {
+      finish();
+      setHeroIn(route === "loja");
+    }
+    const minimum = quick ? null : new Promise((done) => setTimeout(done, SPLASH_MIN_MS));
     void Promise.all([Promise.all(opening), minimum]).then(async () => {
       if (stopped) return;
       clearTimeout(failsafe);
       setReady(true);
-      dock();
+      if (!quick) dock();
       litAt = performance.now() + 500;
       raf = requestAnimationFrame(frame);
       for (const step of [8, 4, 2, 1]) {

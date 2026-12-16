@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { ViewTransition } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { CategoryBackLink } from "@/components/shop/category-back-link";
 import { Link } from "@/i18n/navigation";
 import { objectPosition } from "@/lib/images";
+import { categoryTransitionName, provisionalCategoryPhoto } from "@/lib/provisional-photos";
 import { getStoreCategory } from "@/server/store/catalog";
 
 export async function generateMetadata({
@@ -26,12 +29,16 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
   if (!data) notFound();
   const t = await getTranslations("Shop");
   const { category, parent, children, products } = data;
+  // Sem imagem própria, a capa usa a mesma fotografia PROVISÓRIA do cartão da página
+  // inicial (trocar pelas obras antes de abrir), para a passagem ter onde aterrar.
+  const cover = category.imageUrl ?? provisionalCategoryPhoto(category.slug);
+  const coverFocus = category.imageUrl ? category.imageFocus : null;
 
   const crumbs = (
     <nav aria-label={t("category.breadcrumb")} className="text-night-faint font-mono text-xs">
-      <Link href="/#familias" className="hover:text-amber">
+      <CategoryBackLink fallback="/#familias" className="hover:text-amber">
         {t("catalog.title")}
-      </Link>
+      </CategoryBackLink>
       {parent && (
         <>
           {" / "}
@@ -45,44 +52,46 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
 
   return (
     <main className="pb-24 md:pb-36">
-      {category.imageUrl ? (
-        // Capa panorâmica (12:5 no backoffice): funde-se com o fundo em baixo e o título assenta nela.
-        <div className="relative h-[clamp(440px,72vh,780px)] overflow-hidden">
-          <Image
-            src={category.imageUrl}
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-            style={{ objectPosition: objectPosition(category.imageFocus) }}
-          />
-          <div
-            aria-hidden
-            className="from-night via-night/40 absolute inset-0 bg-gradient-to-t via-20% to-transparent to-45%"
-          />
-          <div
-            aria-hidden
-            className="from-night/55 absolute inset-0 bg-gradient-to-r to-transparent to-45%"
-          />
-          <div className="absolute inset-x-0 bottom-2">
-            <div className="mx-auto w-full max-w-[1440px] px-5 md:px-14">
-              {crumbs}
-              <h1 className="font-display mt-4 text-[clamp(56px,9vw,128px)] leading-none">
-                {category.name}
-              </h1>
-            </div>
+      {/* Capa panorâmica (12:5 no backoffice): funde-se com o fundo em baixo e o título assenta nela. */}
+      <div className="relative h-[clamp(440px,72vh,780px)] overflow-hidden">
+        {/* A fotografia do cartão da página inicial viaja até aqui (mesmo nome dos dois
+            lados), já com os escurecimentos, para não aparecerem de repente no fim. */}
+        <ViewTransition
+          name={categoryTransitionName(category.slug)}
+          share="category-morph"
+          default="none"
+        >
+          <div className="absolute inset-0">
+            <Image
+              src={cover}
+              alt=""
+              fill
+              priority
+              sizes="100vw"
+              className="object-cover"
+              style={{ objectPosition: objectPosition(coverFocus) }}
+            />
+            <div
+              aria-hidden
+              className="from-night via-night/40 absolute inset-0 bg-gradient-to-t via-20% to-transparent to-45%"
+            />
+            <div
+              aria-hidden
+              className="from-night/55 absolute inset-0 bg-gradient-to-r to-transparent to-45%"
+            />
+          </div>
+        </ViewTransition>
+        {/* O título e o resto entram quando a fotografia está a chegar (globals.css). */}
+        <div className="vt-category-enter absolute inset-x-0 bottom-2">
+          <div className="mx-auto w-full max-w-[1440px] px-5 md:px-14">
+            {crumbs}
+            <h1 className="font-display mt-4 text-[clamp(56px,9vw,128px)] leading-none">
+              {category.name}
+            </h1>
           </div>
         </div>
-      ) : (
-        <div className="mx-auto w-full max-w-[1440px] px-5 pt-12 md:px-14 md:pt-16">
-          {crumbs}
-          <h1 className="font-display mt-6 text-[clamp(56px,9vw,128px)] leading-none">
-            {category.name}
-          </h1>
-        </div>
-      )}
-      <div className="mx-auto w-full max-w-[1440px] px-5 md:px-14">
+      </div>
+      <div className="vt-category-enter mx-auto w-full max-w-[1440px] px-5 md:px-14">
         {category.description && (
           <p className="text-night-muted mt-6 max-w-xl text-base leading-relaxed md:text-lg">
             {category.description}

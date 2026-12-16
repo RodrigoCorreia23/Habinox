@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { Suspense } from "react";
 import { Wordmark } from "@/components/brand/wordmark";
+import { CategoryBackLink } from "@/components/shop/category-back-link";
 import { LegalLinks } from "@/components/shop/legal-links";
 import { LocaleSwitcher } from "@/components/shop/locale-switcher";
 import { Link } from "@/i18n/navigation";
@@ -20,9 +21,10 @@ export default async function ShopLayout({ children }: LayoutProps<"/[locale]">)
           aria-label={t("nav.main")}
           className="mx-auto flex h-[88px] w-full max-w-[1440px] items-center justify-between px-5 md:px-14"
         >
-          <Link href="/" className="flex min-h-11 items-center" aria-label="Habinox">
+          {/* Na página de uma categoria, volta às categorias com a capa a encolher. */}
+          <CategoryBackLink fallback="/" className="flex min-h-11 items-center" ariaLabel="Habinox">
             <Wordmark />
-          </Link>
+          </CategoryBackLink>
           <div className="text-night-soft flex items-center gap-6 text-sm">
             <Link href="/#familias" className="hover:text-night-text flex min-h-11 items-center">
               {t("nav.shop")}
