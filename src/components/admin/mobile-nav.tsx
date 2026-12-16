@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Wordmark } from "@/components/brand/wordmark";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -47,7 +47,7 @@ export function MobileNav({ counts, footer }: { counts: NavCounts; footer: React
           <SheetTitle className="sr-only">Menu do backoffice</SheetTitle>
           <SheetDescription className="sr-only">Secções do backoffice</SheetDescription>
           <div className="flex h-14 shrink-0 items-center gap-2 px-4">
-            <Image src="/brand/habinox-logo-branco.svg" alt="Habinox" width={125} height={24} />
+            <Wordmark className="text-rail-text-strong text-base sm:text-base" />
             <span className="text-rail-muted text-xs">Backoffice</span>
           </div>
           <AdminNav counts={counts} variant="sheet" onNavigate={() => setOpen(false)} />
@@ -56,14 +56,10 @@ export function MobileNav({ counts, footer }: { counts: NavCounts; footer: React
       </Sheet>
       <Link
         href="/admin"
+        aria-label="Habinox · Painel"
         className="focus-visible:ring-amber shrink-0 rounded-[2px] outline-none focus-visible:ring-2"
       >
-        <Image
-          src="/brand/habinox-logo-branco.svg"
-          alt="Habinox · Painel"
-          width={125}
-          height={24}
-        />
+        <Wordmark className="text-rail-text-strong text-base sm:text-base" />
       </Link>
       <span aria-hidden className="bg-rail-line mx-1 h-5 w-px shrink-0" />
       <span className="text-rail-text-strong min-w-0 truncate text-sm">{section}</span>

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Wordmark } from "@/components/brand/wordmark";
 import Link from "next/link";
 import { cn } from "cn";
 import { ArrowUpRight } from "lucide-react";
@@ -75,15 +75,10 @@ export function AdminShell({ counts, email }: { counts: AdminCounts; email: stri
         <div className="flex h-16 shrink-0 items-center gap-2 px-4">
           <Link
             href="/admin"
+            aria-label="Habinox · Painel"
             className="focus-visible:ring-amber rounded-[2px] outline-none focus-visible:ring-2"
           >
-            <Image
-              src="/brand/habinox-logo-branco.svg"
-              alt="Habinox · Painel"
-              width={125}
-              height={24}
-              priority
-            />
+            <Wordmark className="text-rail-text-strong text-base sm:text-base" />
           </Link>
           <span className="text-rail-muted text-xs">Backoffice</span>
         </div>
