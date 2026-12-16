@@ -318,4 +318,4 @@ Requisito do cliente: **as IAs têm de falar umas com as outras para perceber se
 - Em pagamentos, autenticação e preços: código explícito, testado e revisto linha a linha. É onde erros custam dinheiro e confiança.
 - Escreve testes para o motor de preços e para a sincronização Odoo.
 - Mensagens de commit e comentários em português; nomes de código em inglês.
-- **No fim de cada sessão, atualizar `docs/estado.md`** (o que foi feito, como, e o que falta). É o que permite continuar o trabalho noutra máquina ou sessão.
+- **Cada alteração nova fica registada em `docs/estado.md` logo que é feita** (o que foi feito, como, onde está e o que falta), no mesmo commit da alteração; nunca deixar para o fim da sessão. É o que permite continuar o trabalho noutra máquina ou sessão. Se mudar a identidade visual ou o comportamento da interface, atualizar também o `DESIGN.md`.

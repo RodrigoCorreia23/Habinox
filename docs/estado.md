@@ -1,8 +1,8 @@
 # Estado do projeto — passagem de contexto
 
-> Documento vivo. **Atualizar no fim de cada sessão de trabalho** (secções 2, 6 e 7).
+> Documento vivo. **Registar cada alteração nova logo que é feita, no mesmo commit** (ver «Regras de trabalho»); no fim de cada sessão, rever o resumo (secções 1, 2, 6 e 7).
 > O `CLAUDE.md` tem o contexto de negócio, as decisões e as regras; este ficheiro tem
-> **o que já está feito, como está feito e o que falta**. Última atualização: 2026-12-15.
+> **o que já está feito, como está feito e o que falta**. Última atualização: 2026-12-16.
 
 ---
 
@@ -15,9 +15,22 @@
 > **passo das medidas** (commit `180427f`) e do **construtor de produto** (commit `11793c1`). O detalhe de cada peça está na secção 6 ("Fase 1");
 > o histórico em `git log`.
 
-### Retomar aqui (última sessão: 2026-12-15)
+### Retomar aqui (última sessão: 2026-12-16)
 
-- **2026-12-15, Mac novo:** nvm + Node 24 + pnpm 12, Docker Desktop, `.env.local` novo (variáveis vazias comentadas: o `src/env.ts` recusa `KEY=` vazio), BD com seed e `db:demo`. **Guia do backoffice** (`/admin/guia`, item «Guia» no menu, ligação no bloco «Montar a loja» do Painel): tutorial passo a passo por capítulos (custos → categorias → opções → assistente de produto → encomendas → clientes → traduções → parâmetros → problemas frequentes). Conteúdo em `src/app/admin/guia/content.tsx`, com os nomes reais dos botões: **se um botão mudar de nome, atualizar o guia**. Sem commit.
+- **2026-12-16, loja: logótipo, favicon e passagem animada (tudo no `main`):**
+  - **Logótipo igual ao da página inicial em todas as páginas** (`ba81459`): «HABINOX®» em Fraunces, com o ® em âmbar, num componente único, `src/components/brand/wordmark.tsx`. Usado no cabeçalho da loja (`(loja)/layout.tsx`) e no backoffice (barra lateral, barra de topo e menu do telemóvel). O email continua com o PNG (os clientes de email não carregam a Fraunces).
+  - **Favicon** (`9d8493b`, `39aeb31`): o «H» em Fraunces com o ® em âmbar sobre grafite. `src/app/icon.png` (512), `apple-icon.png` (180) e `favicon.ico` (16/32/48; o Safari pede-o primeiro e, sem ele, ficava com o ícone antigo). O `icon.svg` (símbolo azul) saiu. Gerados com a Fraunces da app pelo Playwright. **O `.ico` tem de levar PNG RGBA**: com RGB o Next dá erro 500 em todas as páginas.
+  - **Passagem animada página inicial ↔ categoria** (`33c577f`), com a `ViewTransition` do React (Next 16):
+    - **Ida:** ao clicar num cartão de categoria, a fotografia viaja até à capa da página da categoria (1,6 s, `cubic-bezier(.65,0,.35,1)`), a página antiga desvanece e o título e o conteúdo entram quando ela chega (classe `vt-category-enter`, só com o tipo `category-open`). Só o cartão clicado leva o nome da passagem, porque as filas repetem os cartões.
+    - **Volta:** na página de uma categoria, o logótipo e a ligação «Loja» levam a `/#familias` (antes o logótipo ia para o topo) e a capa encolhe até ao cartão (`src/components/shop/category-back-link.tsx`, tipo `category-close`; o cartão de destino sabe-se por `category-return.ts`). As filas ficam paradas até a capa aterrar. Nas outras páginas o logótipo continua a ir para o topo, sem animação.
+    - **A página da categoria tem sempre capa:** sem imagem própria, usa a mesma fotografia PROVISÓRIA do cartão, escolhida pela família no endereço (portões → foto de portão…; `src/lib/provisional-photos.ts`, testado). Trocar pelas obras antes de abrir.
+    - **A abertura da página inicial** (nome a respirar, degraus a acender) corre só na primeira vez da visita (`openedBefore` em `home-scene.tsx`); nas voltas dentro do site a página aparece pronta. Antes repetia-se sempre, também pela ligação «Loja».
+    - CSS no fim de `src/app/globals.css`. Sem animação com movimento reduzido ou sem suporte no browser.
+    - Armadilha: as entradas `enter` da `ViewTransition` não disparam nesta passagem (muda o layout do grupo `(inicio)` para `(loja)`); por isso o título entra por CSS com `html:active-view-transition-type(...)`, que deixa de valer quando a passagem acaba (a animação tem de acabar antes dos 1,6 s).
+  - **Os e2e deixam dados de ensaio na BD local** (categorias, produtos, opções, secções e um cliente com `e2e` no nome). Apagá-los no fim; o `db:demo:clean` apaga também os dados reais. Ver «Armadilhas conhecidas».
+  - CI local verde no último commit: formatação, lint (só o aviso antigo de `cenas.js`), tipos, **516 testes unitários (49 ficheiros)** e **14 e2e**.
+
+- **2026-12-15, Mac novo:** nvm + Node 24 + pnpm 12, Docker Desktop, `.env.local` novo (variáveis vazias comentadas: o `src/env.ts` recusa `KEY=` vazio), BD com seed e `db:demo`. **Guia do backoffice** (`/admin/guia`, item «Guia» no menu, ligação no bloco «Montar a loja» do Painel): tutorial passo a passo por capítulos (custos → categorias → opções → assistente de produto → encomendas → clientes → traduções → parâmetros → problemas frequentes). Conteúdo em `src/app/admin/guia/content.tsx`, com os nomes reais dos botões: **se um botão mudar de nome, atualizar o guia**. Commit `cd1acd0`.
 
 #### Sessão anterior (2026-11-30)
 
@@ -110,6 +123,7 @@
 ### Regras de trabalho neste repositório
 
 - Ler o `CLAUDE.md` (negócio, decisões, regras de código) e este ficheiro. Comunicar com o Rodrigo em **português de Portugal**.
+- **Cada alteração nova fica registada neste ficheiro logo que é feita** (pedido do Rodrigo a 2026-12-16): o que mudou, onde está no código, o commit e o que falta, em «Retomar aqui» e, se for o caso, na tabela da fase 1, nas armadilhas e no `DESIGN.md`. O registo vai **no mesmo commit** da alteração, nunca para «o fim da sessão».
 - **Commits e push só quando o Rodrigo pedir.** Mensagens em português, um commit por passo lógico, autor **Rodrigo Correia** (`git -c user.name="Rodrigo Correia" commit …`; o git desta máquina pode estar com outro nome). **Nunca** acrescentar atribuição ao Claude (nem `Co-Authored-By`, nem "Generated with").
 - Antes de cada commit: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` (e `pnpm test:e2e` se mexer em páginas). Ensaiar no browser (Playwright) o que se muda na interface.
 - Dados de ensaio criados para testar: **apagá-los** no fim (`pnpm db:demo:clean`), salvo se o Rodrigo os quiser ver.
@@ -117,6 +131,7 @@
 
 ### Armadilhas conhecidas (já resolvidas, não repetir)
 
+- **e2e deixam dados na BD local** (tudo com `e2e` no nome: categorias, produtos, opções, secções e o cliente `cliente-e2e-…@abinox.test`). Apagá-los no fim, pela ordem das chaves estrangeiras (linhas e opções da versão → versões → opções do produto → produtos → categorias → secções → sessões, contas e consentimentos do cliente → cliente). **Não usar o `db:demo:clean`**: apaga também o catálogo real.
 - **Drizzle:** numa consulta sem join, as colunas dentro de subconsultas `sql` ficam sem o nome da tabela; usar consultas agrupadas à parte.
 - **React 19:** `<form action>` limpa os campos depois de cada envio, mesmo com erro; no backoffice usar `submitKeepingValues` (`src/components/admin/`).
 - **Preço no checkout:** a encomenda é recusada se o total não for o que o cliente viu no botão (um orçamento pode expirar entretanto).

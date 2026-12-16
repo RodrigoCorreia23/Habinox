@@ -120,7 +120,7 @@ Em ecrãs estreitos os títulos descem com `clamp()`; nunca ficam fixos.
 
 ## Componentes
 
-- **Cabeçalho:** 88px. Na página inicial fica **por cima da fotografia**, transparente; nas outras, fundo `ground` com linha inferior. Logótipo branco à esquerda (26px de altura), categorias ao centro, pesquisa, conta e carrinho à direita (ícones de traço, contador do carrinho em âmbar). Em telemóvel, menu à esquerda e categorias escondidas.
+- **Cabeçalho:** 88px. Na página inicial fica **por cima da fotografia**, transparente; nas outras, fundo `ground` com linha inferior. Logótipo à esquerda: o texto «HABINOX®» em Fraunces, com o ® em âmbar, igual ao da página inicial (`src/components/brand/wordmark.tsx`), categorias ao centro, pesquisa, conta e carrinho à direita (ícones de traço, contador do carrinho em âmbar). Em telemóvel, menu à esquerda e categorias escondidas.
 - **Herói:** fotografia de ponta a ponta (~900px), escurecida em baixo; título grande no canto inferior esquerdo, segunda linha em âmbar; parágrafo curto e o botão principal.
 - **Mosaico de categorias:** grelha de 12 colunas com peças de tamanhos diferentes (8+4 em cima, 4+4+4 em baixo), 12px entre elas. Cada peça: fotografia, nome em Archivo grande e uma linha em mono ("De correr, de batente e pedonais · desde 1 290 €"), seta num círculo de traço que fica âmbar no hover.
 - **Produto em grelha:** fotografia 4:5 sem moldura; por baixo, nome, descrição curta em `text-muted` e preço "desde" em mono. No hover: a imagem aproxima 4% e aparece o botão "Configurar" em âmbar sobre a fotografia (sempre visível em telemóvel).
@@ -150,6 +150,7 @@ Em ecrãs estreitos os títulos descem com `clamp()`; nunca ficam fixos.
 - Ícones: traço fino (1,5px), em linha. Sem ícones preenchidos nem emojis.
 - Movimento: imagens aproximam devagar no hover (`1.1s cubic-bezier(.16,1,.3,1)`); setas deslizam 4px. Tudo respeita `prefers-reduced-motion` (sem zoom, sem rotação automática no 3D).
 - Telemóvel: grelhas passam a 1 coluna; o mosaico de categorias fica em coluna com peças de 380px.
+- **Passagem entre a página inicial e a categoria:** a fotografia do cartão viaja até à capa da categoria (1,6 s, `cubic-bezier(.65,0,.35,1)`) e o título e o conteúdo entram quando ela chega; o logótipo e «Loja» na categoria fazem o caminho inverso, com a capa a encolher até ao cartão. Sem animação com movimento reduzido.
 
 ---
 
