@@ -355,7 +355,10 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         detail: (
           <>
             «Sim» para portões, guardas e tudo o que se faz por medida. O preço por m² conta a
-            largura × a altura. «Não» para produtos de tamanho fixo (ex.: uma caixa de correio).
+            largura × a altura. «Não» para produtos de tamanho fixo (ex.: uma caixa de correio). Se
+            tiver o ficheiro 3D do TopSolid (GLB), use <B>Enviar modelo 3D</B>: na loja aparece o
+            botão «3D» ao lado do desenho, com a cor que o cliente escolher nas peças do material
+            «acabamento». O tamanho do modelo não muda com as medidas.
           </>
         ),
       },

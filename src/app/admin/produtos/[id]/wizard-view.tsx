@@ -15,6 +15,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff } from "lucide-react";
 import { ImageField } from "@/components/admin/image-field";
+import { ModelField } from "@/components/admin/model-field";
 import { Notice } from "@/components/admin/notice";
 import { PageBody } from "@/components/admin/page-body";
 import { PageHeader } from "@/components/admin/page-header";
@@ -28,6 +29,7 @@ import type { Rule } from "@/lib/options";
 import { requireAdmin } from "@/server/auth/session";
 import { getBuilderData, listBuilderSources } from "@/server/catalog/builder";
 import { listLines, loadPricingModel } from "@/server/catalog/formula";
+import { modelWarnings } from "@/server/catalog/models";
 import { listOptions } from "@/server/catalog/options";
 import { getProduct, listLeafCategories, listVersionOptions } from "@/server/catalog/products";
 import { checkVersionIssues, listRules } from "@/server/catalog/rules";
@@ -325,6 +327,7 @@ export async function WizardView({
 
   let body: React.ReactNode;
   if (step === 1) {
+    const modelChecks = await modelWarnings(product.modelGlbUrl);
     body = (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
         <Panel className="[&_[role=region]]:mx-0 [&_[role=region]]:-mb-5 [&_[role=region]]:px-0">
@@ -353,6 +356,14 @@ export async function WizardView({
               Pode avançar sem imagem; antes de publicar, o passo 6 lembra.
             </p>
           )}
+        </Panel>
+        <Panel className="lg:col-span-2">
+          <h3 className="text-ink mb-3 text-[15px]/[22px] font-semibold">Modelo 3D</h3>
+          <ModelField
+            productId={product.id}
+            initialUrl={product.modelGlbUrl}
+            initialWarnings={modelChecks}
+          />
         </Panel>
         <Panel className="lg:col-span-2">
           <HasMeasuresControl

@@ -19,7 +19,7 @@ export async function ProductView({
   children,
 }: {
   locale: string;
-  product: { id: string; name: string; description: string | null };
+  product: { id: string; name: string; description: string | null; modelUrl: string | null };
   category: { slug: string; name: string };
   configurator: ConfiguratorData;
   validityDays: number;
@@ -53,6 +53,7 @@ export async function ProductView({
           productId={product.id}
           locale={locale}
           data={configurator}
+          modelUrl={product.modelUrl}
           validityDays={validityDays}
           quote={quote}
           canAddToCart={canAddToCart}

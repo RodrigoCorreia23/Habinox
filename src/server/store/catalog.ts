@@ -205,6 +205,7 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
       name: localize(row.product.name, locale),
       description: row.product.description ? localize(row.product.description, locale) : null,
       imageUrl: row.product.imageUrl,
+      modelUrl: row.product.modelGlbUrl,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
     configurator,
@@ -230,7 +231,13 @@ function missingPrice(model: PricingModel): MissingPrice {
 
 export interface PreviewProduct {
   version: { id: string; number: number; status: "draft" | "published" | "old" };
-  product: { id: string; slug: string; name: string; description: string | null };
+  product: {
+    id: string;
+    slug: string;
+    name: string;
+    description: string | null;
+    modelUrl: string | null;
+  };
   category: { slug: string; name: string };
   configurator: ConfiguratorData;
   missingPrice: MissingPrice;
@@ -269,6 +276,7 @@ export async function getPreviewProduct(
       slug: row.product.slug,
       name: localize(row.product.name, locale),
       description: row.product.description ? localize(row.product.description, locale) : null,
+      modelUrl: row.product.modelGlbUrl,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
     configurator,

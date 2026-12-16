@@ -105,7 +105,7 @@ Escolhida para um programador sozinho, com manutenção baixa e muito trabalho f
 - **Better Auth** (adaptador Drizzle) para autenticação. Dados na nossa BD (RGPD, apagamento), papéis `cliente|pro|admin`, convites Pro. Não usar Clerk.
 - **next-intl** desde o dia 1, com rotas `/[locale]` (`pt`, depois `es`, `fr`). No beta só existe PT. O backoffice (`/admin`) fica só em PT, sem i18n.
 - **Zod** para validação de input em todas as fronteiras (forms, API, webhooks).
-- **react-three-fiber + drei** para o visualizador GLB. Carregamento lazy; modelos comprimidos com Draco/meshopt.
+- **react-three-fiber + drei** para o visualizador GLB. Carregamento lazy; modelos em GLB simples ou comprimidos com Meshopt (Draco recusado no envio: o descodificador viria de um CDN externo; se o TopSolid só exportar com Draco, alojar o descodificador em `public/`).
 
 **Infraestrutura**
 - **Vercel** para a app + **Neon** para Postgres (branches de BD para staging, backups com point-in-time restore). Motivo: a operação de servidor (backups, updates, restauro) comeria as 5h/mês de manutenção. Só considerar VPS (Hetzner + Coolify) perante um requisito concreto (jobs longos, custo recusado pelo cliente).

@@ -7,6 +7,7 @@
  */
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { addToCartAction } from "@/app/[locale]/(loja)/carrinho/actions";
 import { quoteAction } from "@/app/[locale]/(loja)/loja/actions";
 import { intlLocale } from "@/i18n/locales";
@@ -14,6 +15,8 @@ import { Link } from "@/i18n/navigation";
 import { formatEuros } from "@/lib/money";
 import { measureFormat, normalizeNumberInput } from "@/lib/number-input";
 import { nearestSteps, resolveConfig } from "@/lib/options";
+import { viewerColor } from "@/lib/viewer-color";
+import { useWebgl } from "./use-browser";
 import type { AddResult } from "@/server/store/cart";
 import type { ConfiguratorData, ConfiguratorOption, QuoteResult } from "@/server/store/catalog";
 
@@ -62,6 +65,12 @@ const inDisplayUnit = (
   unit: ConfiguratorOption["unit"],
 ) => numberFormat.format(mm / UNIT_FACTOR[unit]);
 
+// O three só se descarrega quando o cliente abre o separador «3D».
+const ModelViewer = dynamic(() => import("./model-viewer"), {
+  ssr: false,
+  loading: () => <figure className="bg-night-stage aspect-[4/3] w-full" />,
+});
+
 export function Configurator({
   productId,
   locale,
@@ -70,6 +79,7 @@ export function Configurator({
   quote: fetchQuote,
   canAddToCart = true,
   refreshKey,
+  modelUrl = null,
 }: {
   productId: string;
   locale: string;
@@ -85,6 +95,8 @@ export function Configurator({
    * (ex.: depois de adicionar ao carrinho) não volta a pedir o preço.
    */
   refreshKey?: string | number;
+  /** GLB do produto (null = sem vista 3D). */
+  modelUrl?: string | null;
 }) {
   const t = useTranslations("Shop.configurator");
   const numberFormat = useMemo(() => measureFormat(intlLocale(locale)), [locale]);
@@ -186,6 +198,16 @@ export function Configurator({
       ? (resolved.values[dimensions[1]!.key] as number)
       : null;
 
+  // Vista 3D: só com modelo e com WebGL no browser (senão fica o desenho).
+  const [view, setView] = useState<"drawing" | "3d">("drawing");
+  const webgl = useWebgl(Boolean(modelUrl));
+  const has3d = Boolean(modelUrl) && webgl;
+  const color = viewerColor(
+    data.options,
+    resolved.values,
+    (key) => resolved.state[key]?.visible ?? false,
+  );
+
   const showQuote = valid && quote !== null && typeof quote === "object" && quote.ok;
   let status: string | null = null;
   if (forbidden.length > 0) status = forbidden.join(" ");
@@ -199,21 +221,44 @@ export function Configurator({
     <div className="grid gap-12 lg:grid-cols-12 lg:gap-14">
       <div className="lg:col-span-7">
         <div className="lg:sticky lg:top-8">
-          <Drawing
-            width={width}
-            height={height}
-            widthLabel={
-              dimensions[0]
-                ? `${inDisplayUnit(numberFormat, width ?? 0, dimensions[0].unit)} ${dimensions[0].unit}`
-                : ""
-            }
-            heightLabel={
-              dimensions[1]
-                ? `${inDisplayUnit(numberFormat, height ?? 0, dimensions[1].unit)} ${dimensions[1].unit}`
-                : ""
-            }
-            label={t("drawing")}
-          />
+          {has3d && (
+            <div role="group" aria-label={t("viewLabel")} className="mb-4 flex gap-2">
+              {(["drawing", "3d"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={view === option}
+                  onClick={() => setView(option)}
+                  className={`min-h-11 rounded-full border px-5 text-sm transition-colors ${
+                    view === option
+                      ? "bg-night-text text-night border-night-text"
+                      : "border-night-line-strong text-night-soft hover:text-night-text"
+                  }`}
+                >
+                  {option === "3d" ? t("view3d") : t("viewDrawing")}
+                </button>
+              ))}
+            </div>
+          )}
+          {has3d && view === "3d" && modelUrl ? (
+            <ModelViewer url={modelUrl} color={color} label={t("viewer")} />
+          ) : (
+            <Drawing
+              width={width}
+              height={height}
+              widthLabel={
+                dimensions[0]
+                  ? `${inDisplayUnit(numberFormat, width ?? 0, dimensions[0].unit)} ${dimensions[0].unit}`
+                  : ""
+              }
+              heightLabel={
+                dimensions[1]
+                  ? `${inDisplayUnit(numberFormat, height ?? 0, dimensions[1].unit)} ${dimensions[1].unit}`
+                  : ""
+              }
+              label={t("drawing")}
+            />
+          )}
         </div>
       </div>
 

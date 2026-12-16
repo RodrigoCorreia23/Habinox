@@ -31,6 +31,8 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Tudo exceto API, internos do Next e ficheiros com extensão.
-  matcher: ["/((?!api|media|_next|_vercel|.*\\..*).*)"],
+  // Tudo exceto API, internos do Next, ficheiros com extensão e os envios de ficheiros
+  // (modelos 3D e imagens): o proxy guarda o corpo do pedido em memória e corta-o aos
+  // 10 MB. As rotas /admin/modelos e /admin/imagens verificam sozinhas que é um admin.
+  matcher: ["/((?!api|media|admin/modelos|admin/imagens|_next|_vercel|.*\\..*).*)"],
 };

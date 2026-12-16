@@ -1,0 +1,125 @@
+"use client";
+
+/**
+ * Modelo 3D do produto (GLB exportado do TopSolid): enviar, trocar e remover.
+ * Envia para /admin/modelos (rota, não server action, por causa do tamanho).
+ * Os nomes das peças em falta aparecem como avisos: o ficheiro fica guardado.
+ */
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState } from "react";
+import { Box } from "lucide-react";
+import { ConfirmButton } from "@/components/admin/confirm-button";
+import { Notice } from "@/components/admin/notice";
+import { useToast } from "@/components/admin/toaster";
+import { Button } from "@/components/ui/button";
+
+type Result = { ok: true; url: string | null; warnings: string[] } | { ok: false; message: string };
+
+export function ModelField({
+  productId,
+  initialUrl,
+  initialWarnings,
+}: {
+  productId: string;
+  initialUrl: string | null;
+  /** Avisos do modelo guardado (null = sem modelo). */
+  initialWarnings: string[] | null;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const inputId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [warnings, setWarnings] = useState<string[]>(initialWarnings ?? []);
+
+  async function send(action: "save" | "remove", file?: File) {
+    setBusy(true);
+    setError(null);
+    const form = new FormData();
+    form.set("id", productId);
+    form.set("action", action);
+    if (file) form.set("file", file);
+    const response = await fetch("/admin/modelos", { method: "POST", body: form }).catch(
+      () => null,
+    );
+    const result = (await response?.json().catch(() => null)) as Result | null;
+    setBusy(false);
+    if (input.current) input.current.value = "";
+    if (!result) return setError("Não foi possível enviar. Verifique a ligação e tente de novo.");
+    if (!result.ok) return setError(result.message);
+    setWarnings(result.warnings);
+    toast({
+      tone: "ok",
+      message: action === "remove" ? "Modelo 3D removido." : "Modelo 3D guardado.",
+    });
+    router.refresh();
+  }
+
+  return (
+    <div className="grid gap-3">
+      {initialUrl ? (
+        <p className="text-ink-soft flex items-center gap-2 text-sm">
+          <Box className="text-steel size-4" strokeWidth={1.5} aria-hidden />
+          Este produto tem modelo 3D: na loja aparece o botão «3D» ao lado do desenho.
+        </p>
+      ) : (
+        <p className="text-steel text-sm">
+          Sem modelo 3D, a loja mostra só o desenho cotado. Envie o ficheiro GLB exportado do
+          TopSolid: peças separadas, as que levam a cor no material «acabamento».
+        </p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={input}
+          id={inputId}
+          type="file"
+          accept=".glb,model/gltf-binary"
+          className="sr-only"
+          disabled={busy}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void send("save", file);
+          }}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+        >
+          {busy ? "A enviar…" : initialUrl ? "Trocar modelo 3D" : "Enviar modelo 3D"}
+        </Button>
+        {initialUrl && (
+          <ConfirmButton
+            type="button"
+            label="Remover modelo 3D"
+            question="Remover o modelo 3D?"
+            consequence="A loja deixa de mostrar a vista 3D deste produto."
+            confirmLabel="Remover"
+            pending={busy}
+            onConfirm={() => void send("remove")}
+          />
+        )}
+      </div>
+      <p className="text-steel-light text-[12px]">Ficheiro .glb até 40 MB.</p>
+
+      {error && (
+        <p role="alert" className="text-danger text-[13px]">
+          {error}
+        </p>
+      )}
+      {initialUrl && warnings.length > 0 && (
+        <Notice tone="warn" title="Convém ver o ficheiro">
+          <ul className="grid gap-0.5">
+            {warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+    </div>
+  );
+}
