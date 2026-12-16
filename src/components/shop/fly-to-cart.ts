@@ -3,12 +3,15 @@
  * sem fotografia) sai do botão e voa em arco até ao carrinho do cabeçalho, e o
  * contador dá um salto ao chegar. Com movimento reduzido, só o salto (sem voo).
  * O carrinho do cabeçalho marca-se com `data-cart-target`; o número com `data-cart-count`.
- * Se o cabeçalho já saiu do ecrã (página descida), aparece por um momento uma cópia
- * do carrinho no canto de cima, no mesmo sítio, que recebe a miniatura.
+ * Se o cabeçalho já saiu do ecrã (página descida), aparece uma cópia do carrinho no
+ * canto de cima, no mesmo sítio, que recebe a miniatura e leva ao carrinho se se
+ * carregar nela; fica uns segundos (mais, enquanto tiver o rato em cima).
  */
 const FLY_MS = 1500;
+/** Quanto tempo a cópia do carrinho fica no ecrã depois de a miniatura chegar. */
+const CHIP_MS = 4000;
 
-/** Cópia do carrinho do cabeçalho, presa ao topo do ecrã, enquanto dura o voo. */
+/** Cópia do carrinho do cabeçalho, presa ao topo do ecrã; leva ao carrinho. */
 function floatingCart(target: HTMLElement, count: number) {
   const rect = target.getBoundingClientRect();
   const chip = target.cloneNode(true) as HTMLElement;
@@ -22,11 +25,19 @@ function floatingCart(target: HTMLElement, count: number) {
     chip.append(badge);
   }
   badge.textContent = String(count);
-  chip.removeAttribute("href");
   chip.removeAttribute("data-cart-target");
+  // Para o rato e o dedo; no teclado e nos leitores de ecrã fica a ligação do cabeçalho
+  // e o «Ver carrinho» que aparece junto do botão.
   chip.removeAttribute("aria-label");
   chip.setAttribute("aria-hidden", "true");
-  chip.className = `${target.className} bg-night border-night-line text-night-text pointer-events-none fixed top-4 z-[99] rounded-full border px-4`;
+  chip.tabIndex = -1;
+  chip.className = `${target.className} bg-night border-night-line text-night-text hover:border-amber fixed top-4 z-[99] cursor-pointer rounded-full border px-4 transition-colors`;
+  // A ligação do cabeçalho navega sem recarregar a página (é a do Next).
+  chip.addEventListener("click", (event) => {
+    event.preventDefault();
+    chip.remove();
+    target.click();
+  });
   chip.style.left = `${rect.left - 17}px`;
   document.body.append(chip);
   chip.animate([{ opacity: 0, transform: "translateY(-12px)" }, { opacity: 1 }], {
@@ -59,12 +70,21 @@ export function flyToCart(from: HTMLElement, image: string | null, count: number
   const target = chip ?? header;
   const leave = () => {
     if (!chip) return;
-    const out = chip.animate([{ opacity: 1 }, { opacity: 0 }], {
-      duration: 300,
-      delay: 1200,
-      fill: "forwards",
+    let timer = 0;
+    const fade = () => {
+      if (chip.matches(":hover")) return;
+      const out = chip.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 300,
+        fill: "forwards",
+      });
+      out.onfinish = () => chip.remove();
+    };
+    timer = window.setTimeout(fade, CHIP_MS);
+    // Com o rato em cima não desaparece; ao sair, ainda fica um momento.
+    chip.addEventListener("mouseleave", () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(fade, 1200);
     });
-    out.onfinish = () => chip.remove();
   };
   if (reduced) {
     bump(target);
