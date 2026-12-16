@@ -361,7 +361,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
       {
         text: (
           <>
-            <B>Passo 1, Produto:</B> descrição, imagem (pelo menos 960 × 1200 px) e{" "}
+            <B>Passo 1, Produto:</B> descrição, fotografias (pelo menos 960 × 1200 px) e{" "}
             <B>Leva largura e altura?</B>
           </>
         ),
@@ -371,7 +371,10 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
             largura × a altura. «Não» para produtos de tamanho fixo (ex.: uma caixa de correio). Se
             tiver o ficheiro 3D do TopSolid (GLB), use <B>Enviar modelo 3D</B>: na loja aparece o
             botão «3D» ao lado do desenho, com a cor que o cliente escolher nas peças do material
-            «acabamento». O tamanho do modelo não muda com as medidas.
+            «acabamento». O tamanho do modelo não muda com as medidas. Em <B>Fotografias</B>, use{" "}
+            <B>Acrescentar fotografias</B> (até 12): a <B>Principal</B> aparece na grelha da loja
+            (clique nela para marcar o ponto que nunca é cortado) e todas aparecem na página do
+            produto, pela ordem que escolher com as setas ou <B>Passar a principal</B>.
           </>
         ),
       },
@@ -703,7 +706,7 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
         detail: (
           <>
             As alterações ficam em preparação até carregar em <B>Publicar na loja</B>. Só o nome, a
-            descrição e a imagem mudam logo.
+            descrição e as fotografias mudam logo.
           </>
         ),
       },

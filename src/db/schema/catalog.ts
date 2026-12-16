@@ -164,7 +164,10 @@ export const products = pgTable(
     slug: text().notNull().unique(),
     name: jsonb().$type<LocalizedText>().notNull(),
     description: jsonb().$type<LocalizedText>(),
-    /** Imagem do cartão 4:5 (mín. 960 × 1200), recortada à volta do foco. */
+    /**
+     * Fotografia principal (a primeira de product_images), para o cartão 4:5.
+     * Só o serviço das fotografias a escreve, na mesma transação que a galeria.
+     */
     imageUrl: text(),
     imageFocus: jsonb().$type<Focus>(),
     modelGlbUrl: text(),
@@ -174,6 +177,23 @@ export const products = pgTable(
     createdAt: createdAt(),
   },
   (table) => [index("products_category_idx").on(table.categoryId)],
+);
+
+/** Fotografias do produto, pela ordem da galeria; a de posição 0 é a principal. */
+export const productImages = pgTable(
+  "product_images",
+  {
+    id: uuid().defaultRandom().primaryKey(),
+    productId: uuid()
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    focus: jsonb().$type<Focus>(),
+    // Sem UNIQUE: reordenar troca posições; a ordem é (position, created_at).
+    position: integer().notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index("product_images_product_idx").on(table.productId, table.position)],
 );
 
 export const productVersions = pgTable(

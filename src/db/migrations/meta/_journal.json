@@ -99,6 +99,13 @@
       "when": 1797449433410,
       "tag": "0013_sem_regras_da_biblioteca",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797456623302,
+      "tag": "0014_fotografias_do_produto",
+      "breakpoints": true
     }
   ]
 }

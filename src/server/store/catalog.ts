@@ -18,6 +18,7 @@ import {
   type Rule,
 } from "@/lib/options";
 import { calculatePrice, type PricingResult } from "@/lib/pricing";
+import { listProductPhotos } from "@/server/catalog/product-photos";
 import { loadPricingModel, type PricingModel } from "@/server/catalog/formula";
 import { listVersionOptions } from "@/server/catalog/products";
 import { getVatRate } from "@/server/settings";
@@ -181,6 +182,11 @@ export async function buildConfigurator(
   return { options, definitions: model.input.options, rules: model.rules };
 }
 
+/** Endereços das fotografias do produto, pela ordem da galeria. */
+async function storePhotos(productId: string): Promise<string[]> {
+  return (await listProductPhotos(productId)).map((photo) => photo.url);
+}
+
 export async function getStoreProduct(categorySlug: string, productSlug: string, locale: string) {
   const [row] = await db
     .select({ product: products, category: categories })
@@ -195,7 +201,10 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
       ),
     );
   if (!row?.product.publishedVersionId) return null;
-  const configurator = await buildConfigurator(row.product.publishedVersionId, locale);
+  const [configurator, photos] = await Promise.all([
+    buildConfigurator(row.product.publishedVersionId, locale),
+    storePhotos(row.product.id),
+  ]);
   if (!configurator) return null;
 
   return {
@@ -206,6 +215,7 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
       description: row.product.description ? localize(row.product.description, locale) : null,
       imageUrl: row.product.imageUrl,
       modelUrl: row.product.modelGlbUrl,
+      photos,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
     configurator,
@@ -237,6 +247,7 @@ export interface PreviewProduct {
     name: string;
     description: string | null;
     modelUrl: string | null;
+    photos: string[];
   };
   category: { slug: string; name: string };
   configurator: ConfiguratorData;
@@ -260,7 +271,10 @@ export async function getPreviewProduct(
     .innerJoin(categories, eq(categories.id, products.categoryId))
     .where(eq(productVersions.id, versionId));
   if (!row) return null;
-  const model = await loadPricingModel(versionId);
+  const [model, photos] = await Promise.all([
+    loadPricingModel(versionId),
+    storePhotos(row.product.id),
+  ]);
   const configurator = model ? await buildConfigurator(versionId, locale) : null;
   if (!model || !configurator) return null;
   const status =
@@ -277,6 +291,7 @@ export async function getPreviewProduct(
       name: localize(row.product.name, locale),
       description: row.product.description ? localize(row.product.description, locale) : null,
       modelUrl: row.product.modelGlbUrl,
+      photos,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
     configurator,

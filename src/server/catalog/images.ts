@@ -19,7 +19,7 @@ const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp"]);
 
 export type ImageResult = { ok: true; url: string } | { ok: false; message: string };
 
-async function convert(
+export async function convertImage(
   slot: ImageSlotKey,
   file: File,
 ): Promise<{ ok: true; body: Buffer } | { ok: false; message: string }> {
@@ -67,7 +67,7 @@ async function replace(
     return { ok: true, url: row.imageUrl };
   }
 
-  const converted = await convert(slot, file);
+  const converted = await convertImage(slot, file);
   if (!converted.ok) return converted;
   const key = `${slot === "category" ? "categorias" : "produtos"}/${randomUUID()}.webp`;
   const storage = getStorage();

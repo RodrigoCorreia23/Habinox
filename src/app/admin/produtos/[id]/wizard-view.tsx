@@ -14,7 +14,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, ArrowUpRight, ImageOff } from "lucide-react";
-import { ImageField } from "@/components/admin/image-field";
+import { ProductPhotosField } from "@/components/admin/product-photos-field";
+import { listProductPhotos } from "@/server/catalog/product-photos";
 import { ModelField } from "@/components/admin/model-field";
 import { Notice } from "@/components/admin/notice";
 import { PageBody } from "@/components/admin/page-body";
@@ -327,7 +328,10 @@ export async function WizardView({
 
   let body: React.ReactNode;
   if (step === 1) {
-    const modelChecks = await modelWarnings(product.modelGlbUrl);
+    const [modelChecks, photos] = await Promise.all([
+      modelWarnings(product.modelGlbUrl),
+      listProductPhotos(product.id),
+    ]);
     body = (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)]">
         <Panel className="[&_[role=region]]:mx-0 [&_[role=region]]:-mb-5 [&_[role=region]]:px-0">
@@ -343,17 +347,11 @@ export async function WizardView({
           />
         </Panel>
         <Panel>
-          <h3 className="text-ink mb-3 text-[15px]/[22px] font-semibold">Imagem</h3>
-          <ImageField
-            slot="product"
-            id={product.id}
-            initialUrl={product.imageUrl}
-            initialFocus={product.imageFocus}
-            layout="aside"
-          />
+          <h3 className="text-ink mb-3 text-[15px]/[22px] font-semibold">Fotografias</h3>
+          <ProductPhotosField productId={product.id} photos={photos} />
           {!product.imageUrl && (
             <p className="text-steel mt-3 text-[13px]">
-              Pode avançar sem imagem; antes de publicar, o passo 6 lembra.
+              Pode avançar sem fotografias; antes de publicar, o passo 6 lembra.
             </p>
           )}
         </Panel>

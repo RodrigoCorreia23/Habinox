@@ -9,7 +9,8 @@ import { ConfirmButton } from "@/components/admin/confirm-button";
 import { EmptyState } from "@/components/admin/empty-state";
 import { Money } from "@/components/admin/format";
 import { Help } from "@/components/admin/help";
-import { ImageField } from "@/components/admin/image-field";
+import { ProductPhotosField } from "@/components/admin/product-photos-field";
+import { listProductPhotos } from "@/server/catalog/product-photos";
 import { Notice } from "@/components/admin/notice";
 import { PageBody } from "@/components/admin/page-body";
 import { PageHeader } from "@/components/admin/page-header";
@@ -123,11 +124,12 @@ export default async function ProductPage({
       shown ? loadPricingModel(shown.id) : Promise.resolve(null),
       getVatRate(),
     ]);
-  const [rules, problems, publishedModel, costItems] = await Promise.all([
+  const [rules, problems, publishedModel, costItems, photos] = await Promise.all([
     shown ? listRules(shown.id) : Promise.resolve([]),
     working ? checkVersion(working.id) : Promise.resolve(null),
     working && published ? loadPricingModel(published.id) : Promise.resolve(null),
     shown ? listVersionCostItems(shown.id) : Promise.resolve([]),
+    listProductPhotos(product.id),
   ]);
 
   const category = categories.find((candidate) => candidate.id === product.categoryId);
@@ -662,14 +664,8 @@ export default async function ProductPage({
                   />
                 </Panel>
                 <Panel>
-                  <h3 className="text-ink mb-3 text-[15px]/[22px] font-semibold">Imagem</h3>
-                  <ImageField
-                    slot="product"
-                    id={product.id}
-                    initialUrl={product.imageUrl}
-                    initialFocus={product.imageFocus}
-                    layout="aside"
-                  />
+                  <h3 className="text-ink mb-3 text-[15px]/[22px] font-semibold">Fotografias</h3>
+                  <ProductPhotosField productId={product.id} photos={photos} />
                 </Panel>
               </div>
               {product.archivedAt ? (

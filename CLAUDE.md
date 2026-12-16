@@ -197,7 +197,8 @@ categories       (id, parent_id, slug, name, position)                 -- árvor
 option_definitions (id, key UNIQUE, name, type: dimension|number|choice|boolean, unit, display, help_text, archived_at)  -- biblioteca
 option_values    (id, option_id, key, label, position, params jsonb, ral_code, swatch_hex, material_id, asks_text, archived_at)  -- material_id: artigo do ERP que o valor acrescenta (ex.: motor)
 sectors          (id, name, hourly_rate_cents, margin)
-products         (id, category_id, slug, name, model_glb_url, published_version_id)
+products         (id, category_id, slug, name, image_url, model_glb_url, published_version_id)  -- image_url = a fotografia principal
+product_images   (id, product_id, url, focus, position)          -- galeria da página do produto; posição 0 = principal
 product_versions (id, product_id, version, status: draft|validated|published, consumables_pct, created_by, published_at)
 product_options  (id, product_version_id, option_id, position, var, required, min, max, step, default)  -- medidas sempre em mm
 product_option_values (product_option_id, option_value_id, position, is_default)

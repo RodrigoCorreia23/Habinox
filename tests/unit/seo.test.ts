@@ -95,7 +95,7 @@ describe("JSON-LD", () => {
         name: "Portão </script><script>alert(1)</script>",
         description: null,
         url: `${BASE}/pt/loja/p/x`,
-        image: null,
+        images: [],
         category: "Portões",
         brand: "HABINOX®",
       }),
@@ -109,13 +109,13 @@ describe("JSON-LD", () => {
       name: "Portão",
       description: "Folha única",
       url: `${BASE}/pt/loja/p/x`,
-      image: `${BASE}/media/x.webp`,
+      images: [`${BASE}/media/x.webp`, `${BASE}/media/y.webp`],
       category: "Portões",
       brand: "HABINOX®",
     });
     expect(ld).not.toHaveProperty("offers");
     expect(ld.brand.name).toBe("HABINOX");
-    expect(ld.image).toBe(`${BASE}/media/x.webp`);
+    expect(ld.image).toEqual([`${BASE}/media/x.webp`, `${BASE}/media/y.webp`]);
   });
 
   it("empresa com a morada por partes", () => {

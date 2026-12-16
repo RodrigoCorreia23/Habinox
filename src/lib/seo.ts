@@ -152,7 +152,8 @@ export function productLd(input: {
   name: string;
   description: string | null;
   url: string;
-  image: string | null;
+  /** Endereços absolutos das fotografias (a primeira é a principal). */
+  images: string[];
   category: string;
   brand: string;
 }) {
@@ -162,7 +163,7 @@ export function productLd(input: {
     name: input.name,
     ...(input.description && { description: input.description }),
     url: input.url,
-    ...(input.image && { image: input.image }),
+    ...(input.images.length > 0 && { image: input.images }),
     category: input.category,
     brand: { "@type": "Brand", name: input.brand.replace(/®/g, "").trim() },
   };

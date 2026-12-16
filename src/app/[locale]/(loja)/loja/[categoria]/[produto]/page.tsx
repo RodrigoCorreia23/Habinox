@@ -25,7 +25,7 @@ export async function generateMetadata({
           title: `${data.product.name} · Habinox`,
           description: data.product.description ?? undefined,
           url: `/${locale}/loja/${categoria}/${produto}`,
-          ...(data.product.imageUrl && { images: [data.product.imageUrl] }),
+          ...(data.product.photos.length > 0 && { images: data.product.photos }),
         },
       }
     : {};
@@ -45,7 +45,7 @@ export default async function ProductPage({
     name: data.product.name,
     description: data.product.description,
     url,
-    image: data.product.imageUrl ? new URL(data.product.imageUrl, siteUrl()).toString() : null,
+    images: data.product.photos.map((photo) => new URL(photo, siteUrl()).toString()),
     category: data.category.name,
     brand: COMPANY.brand,
   });

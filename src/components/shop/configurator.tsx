@@ -16,6 +16,7 @@ import { formatEuros } from "@/lib/money";
 import { measureFormat, normalizeNumberInput } from "@/lib/number-input";
 import { nearestSteps, resolveConfig } from "@/lib/options";
 import { viewerColor } from "@/lib/viewer-color";
+import { PhotoGallery } from "./photo-gallery";
 import { useWebgl } from "./use-browser";
 import type { AddResult } from "@/server/store/cart";
 import type { ConfiguratorData, ConfiguratorOption, QuoteResult } from "@/server/store/catalog";
@@ -66,6 +67,9 @@ const inDisplayUnit = (
 ) => numberFormat.format(mm / UNIT_FACTOR[unit]);
 
 // O three só se descarrega quando o cliente abre o separador «3D».
+type View = "photos" | "drawing" | "3d";
+const VIEW_LABELS = { photos: "viewPhotos", drawing: "viewDrawing", "3d": "view3d" } as const;
+
 const ModelViewer = dynamic(() => import("./model-viewer"), {
   ssr: false,
   loading: () => <figure className="bg-night-stage aspect-[4/3] w-full" />,
@@ -80,6 +84,8 @@ export function Configurator({
   canAddToCart = true,
   refreshKey,
   modelUrl = null,
+  photos = [],
+  productName = "",
 }: {
   productId: string;
   locale: string;
@@ -97,6 +103,10 @@ export function Configurator({
   refreshKey?: string | number;
   /** GLB do produto (null = sem vista 3D). */
   modelUrl?: string | null;
+  /** Fotografias do produto, pela ordem da galeria. */
+  photos?: string[];
+  /** Nome do produto, para o texto alternativo das fotografias. */
+  productName?: string;
 }) {
   const t = useTranslations("Shop.configurator");
   const numberFormat = useMemo(() => measureFormat(intlLocale(locale)), [locale]);
@@ -198,10 +208,17 @@ export function Configurator({
       ? (resolved.values[dimensions[1]!.key] as number)
       : null;
 
-  // Vista 3D: só com modelo e com WebGL no browser (senão fica o desenho).
-  const [view, setView] = useState<"drawing" | "3d">("drawing");
+  // Vistas: fotografias (se houver), o desenho cotado (sempre) e o 3D (só com
+  // modelo e WebGL no browser). Abre nas fotografias; sem elas, no desenho.
+  const [view, setView] = useState<View>(photos.length > 0 ? "photos" : "drawing");
   const webgl = useWebgl(Boolean(modelUrl));
   const has3d = Boolean(modelUrl) && webgl;
+  const views: View[] = [
+    ...(photos.length > 0 ? (["photos"] as const) : []),
+    "drawing",
+    ...(has3d ? (["3d"] as const) : []),
+  ];
+  const shown: View = views.includes(view) ? view : "drawing";
   const color = viewerColor(
     data.options,
     resolved.values,
@@ -221,26 +238,28 @@ export function Configurator({
     <div className="grid gap-12 lg:grid-cols-12 lg:gap-14">
       <div className="lg:col-span-7">
         <div className="lg:sticky lg:top-8">
-          {has3d && (
-            <div role="group" aria-label={t("viewLabel")} className="mb-4 flex gap-2">
-              {(["drawing", "3d"] as const).map((option) => (
+          {views.length > 1 && (
+            <div role="group" aria-label={t("viewLabel")} className="mb-4 flex flex-wrap gap-2">
+              {views.map((option) => (
                 <button
                   key={option}
                   type="button"
-                  aria-pressed={view === option}
+                  aria-pressed={shown === option}
                   onClick={() => setView(option)}
                   className={`min-h-11 rounded-full border px-5 text-sm transition-colors ${
-                    view === option
+                    shown === option
                       ? "bg-night-text text-night border-night-text"
                       : "border-night-line-strong text-night-soft hover:text-night-text"
                   }`}
                 >
-                  {option === "3d" ? t("view3d") : t("viewDrawing")}
+                  {t(VIEW_LABELS[option])}
                 </button>
               ))}
             </div>
           )}
-          {has3d && view === "3d" && modelUrl ? (
+          {shown === "photos" ? (
+            <PhotoGallery photos={photos} name={productName} />
+          ) : shown === "3d" && modelUrl ? (
             <ModelViewer url={modelUrl} color={color} label={t("viewer")} />
           ) : (
             <Drawing
