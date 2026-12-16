@@ -96,7 +96,7 @@ export const NAV_GROUPS: NavGroup[] = [
 
 const ALL_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 
-/** O item ativo é o href mais longo que é prefixo do caminho (/admin/opcoes/regras → Opções). */
+/** O item ativo é o href mais longo que é prefixo do caminho (/admin/opcoes/nova → Opções). */
 export function activeNavItem(pathname: string): NavItem | undefined {
   return ALL_ITEMS.filter(
     (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),

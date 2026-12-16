@@ -68,7 +68,7 @@ No backoffice, o produto monta-se pelo construtor; as expressões acima continua
 - **Custo de uma opção** = uma `formula_line` com `builder` preenchido e a condição `opção = valor`. **Base do produto** = linhas do construtor sem condição.
 - **Quantidade** = `fixo + fator × base`, com base `1`, `L × H`, `L`, `H` ou `2 × (L + H)` (`src/lib/pricing/builder.ts`). L e H são as medidas marcadas como Largura e Altura.
 - **Margem** na própria linha (`formula_lines.margin`), escrita pelo Bruno; vazia bloqueia a publicação. Nas linhas avançadas, a margem da linha (se houver) prevalece sobre a do artigo.
-- As regras da biblioteca só se aplicam às opções da biblioteca; as divisões do produto têm as regras do próprio produto.
+- As regras são sempre do produto (as da biblioteca foram retiradas a 2026-12-16).
 
 ### Catálogo pela ordem de trabalho (2026-11-30)
 
@@ -80,7 +80,7 @@ Substitui, na interface, as divisões de escolha do construtor (o motor continua
 - **Linhas sintéticas.** O `loadPricingModel` (`src/server/catalog/formula.ts`) gera, para cada valor com custo de cada escolha da versão, uma linha do tipo `option` (não gravada em `formula_lines`): condição `opção = valor`, quantidade = custo em €, item com custo unitário 1, margem da opção. O snapshot guarda a quantidade e a margem, como nas outras linhas.
 - **L e H do sistema.** «Leva largura e altura?» (`product_versions.has_measures`, guardado na versão; o snapshot regista a versão e as linhas que daí resultam) cria as dimensões Largura (`L`) e Altura (`H`) do próprio produto (`ensureSystemMeasures`). O Bruno só lhes escreve mínimo, máximo e passo: não as cria, não as apaga, não lhes muda o nome nem a letra, e nenhuma outra opção pode usar `L`/`H` ou chamar-se «Largura»/«Altura» (`src/lib/options/system-measures.ts`). Assim o m² é sempre `L * H`. Passar a «não leva» é recusado enquanto alguma conta, linha avançada ou regra usar L ou H (`src/lib/options/measure-usage.ts`).
 - **As regras de preço vivem em cada custo** (linha de material, de mão de obra, valor de opção), nunca nas medidas: o passo Medidas só tem limites.
-- **Regras da biblioteca:** sem entrada no menu desde 2026-11-30 e **a retirar**. As combinações impossíveis escrevem-se no produto (passo Rever e publicar, secção recolhida).
+- **Regras da biblioteca: retiradas a 2026-12-16** (migração `0013_sem_regras_da_biblioteca`). Cada uma foi copiada para as versões de produto onde se aplicava (todas as opções de que fala são opções da biblioteca dessa versão), com a posição, a mensagem e o estado das traduções; `option_rules.product_version_id` passou a `NOT NULL` e a página `/admin/opcoes/regras` saiu. As combinações impossíveis escrevem-se no produto (passo Rever e publicar, secção recolhida).
 
 ## 3. Regras
 
@@ -95,7 +95,7 @@ Uma regra é `se [condições, todas] então [efeito]`. Condições sobre opçõ
 
 Os quatro efeitos são os do wireframe "Produto e opções".
 
-- **Regras da biblioteca** (sem produto): valem em todos os produtos que usem as opções envolvidas. Exemplo: "Inox → Escovado ou Polido" escreve-se uma vez. **Regras do produto** juntam-se às da biblioteca.
+- **As regras são do produto** (de cada versão). Até 2026-12-16 havia também regras da biblioteca, que valiam em todos os produtos com as opções envolvidas; foram retiradas e copiadas para os produtos (ver «Catálogo pela ordem de trabalho»).
 - **Sem ciclos:** uma regra só pode depender de opções que aparecem **antes** da opção que afeta (na ordem do produto). O backoffice recusa o resto. Assim avalia-se tudo numa passagem, de cima para baixo, como o cliente preenche.
 - Quando uma regra tira o valor escolhido, o configurador passa ao valor por omissão (ou ao primeiro permitido) e avisa. No servidor, uma configuração com valores não permitidos é **recusada**, nunca corrigida em silêncio.
 
@@ -128,8 +128,8 @@ product_options     (id, product_version_id, option_id, position, var, required,
                      min, max, step, default jsonb)                 -- min/max/step em mm nas medidas
                      UNIQUE (product_version_id, option_id), UNIQUE (product_version_id, var)
 product_option_values (product_option_id, option_value_id, position, is_default)
-option_rules        (id, product_version_id NULL, position, conditions jsonb, effect jsonb, message)
-                                                                    -- NULL = regra da biblioteca
+option_rules        (id, product_version_id, position, conditions jsonb, effect jsonb, message)
+                                                                    -- sempre de uma versão (NOT NULL desde a 0013)
 formula_variables   (id, product_version_id, name, expr, position, label, show_to_customer)
 formula_lines       (id, product_version_id, position, label,
                      kind: material|labour|external|component, quantity_expr, unit,
@@ -173,7 +173,7 @@ Cada produto descrito só com este modelo. Números de exemplo; a estrutura é o
 
 - Medidas: `largura` (L, 1 000–6 000 mm), `altura` (H, 800–2 200 mm).
 - Escolhas: `material` (ferro, inox, alumínio); `acabamento` (lacado, galvanizado, escovado, polido); `cor` (RAL, swatches, + "Outra cor RAL" com `asks_text`); `enchimento` (barras, chapa); `lado_recolha` (esquerda, direita: sem efeito no preço, vai para a produção); `motorizacao` (sem, motor, motor_2_comandos → componentes).
-- Regras da biblioteca: inox → escovado/polido; alumínio → lacado; acabamento ≠ lacado → esconde `cor`.
+- Regras do produto: inox → escovado/polido; alumínio → lacado; acabamento ≠ lacado → esconde `cor`.
 - Linhas:
   - "Tubo do quadro", `qtd = 2 × (L + H)`, artigo por `material`;
   - "Barras", `qtd = ceil(L / 0,12) × H`, **só se** enchimento = barras;
@@ -239,7 +239,7 @@ Cada produto descrito só com este modelo. Números de exemplo; a estrutura é o
 4. Variáveis calculadas (`degraus`, `viga`), com opção de as mostrar ao cliente.
 5. Funções `floor`, `round` e `sqrt`.
 6. Condições que comparam duas medidas.
-7. Regras ao nível da biblioteca, para não repetir "inox → escovado/polido" em cada produto.
+7. Regras ao nível da biblioteca, para não repetir "inox → escovado/polido" em cada produto (retiradas a 2026-12-16: confundiam o Bruno; as regras ficam em cada produto).
 8. Opções e linhas publicadas juntas numa versão do produto.
 
 ## 8. Fora do beta (anotado, não desenhado)

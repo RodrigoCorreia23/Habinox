@@ -134,9 +134,7 @@ export function missingText(where: IssueWhere): string {
     case "variable":
       return `corrigir a conta ${where.name}`;
     case "rule":
-      return where.library
-        ? "corrigir uma regra da biblioteca"
-        : `corrigir a regra ${where.index + 1}`;
+      return `corrigir a regra ${where.index + 1}`;
     case "defaults":
       return "outro valor por omissão";
     case "erp":

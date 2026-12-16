@@ -3,7 +3,7 @@
  * e a montagem de tudo no formato do motor de preços (lib/pricing). A mesma
  * montagem serve a pré-visualização no backoffice, o configurador e os orçamentos.
  */
-import { and, asc, eq, inArray, isNull, max, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
 import {
@@ -20,13 +20,7 @@ import {
 } from "@/db/schema";
 import type { LocalizedText } from "@/lib/localized";
 import { decimalFromCents, parseDecimal } from "@/lib/money";
-import {
-  applicableLibraryRules,
-  type Condition,
-  conditionsSchema,
-  type ProductOptionDef,
-  type Rule,
-} from "@/lib/options";
+import { type Condition, conditionsSchema, type ProductOptionDef, type Rule } from "@/lib/options";
 import {
   applyOverride,
   type CostOverride,
@@ -273,29 +267,16 @@ export async function loadPricingModel(versionId: string): Promise<PricingModel 
   const ruleRows = await db
     .select()
     .from(optionRules)
-    .where(or(eq(optionRules.productVersionId, versionId), isNull(optionRules.productVersionId)))
+    .where(eq(optionRules.productVersionId, versionId))
     .orderBy(asc(optionRules.position));
-  const allRules = ruleRows.map((rule) => ({
-    library: rule.productVersionId === null,
-    rule: {
-      conditions: rule.conditions,
-      effect: rule.effect,
-      ...(rule.message && { message: rule.message.pt }),
-    } as Rule,
-  }));
-  // Regras partilhadas só para opções partilhadas (as divisões do produto podem repetir chaves).
-  const libraryKeys = new Set(
-    versionOptions.filter((row) => row.option.productId === null).map((row) => row.option.key),
+  const rules: Rule[] = ruleRows.map(
+    (rule) =>
+      ({
+        conditions: rule.conditions,
+        effect: rule.effect,
+        ...(rule.message && { message: rule.message.pt }),
+      }) as Rule,
   );
-  const applicable = new Set(
-    applicableLibraryRules(
-      allRules.filter((entry) => entry.library).map((entry) => entry.rule),
-      libraryKeys,
-    ),
-  );
-  const rules: Rule[] = allRules
-    .filter((entry) => !entry.library || applicable.has(entry.rule))
-    .map((entry) => entry.rule);
 
   return {
     input: {

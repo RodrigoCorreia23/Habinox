@@ -165,14 +165,14 @@ export const TRANSLATABLE_FIELDS: TranslatableField[] = [
     table: "option_rules",
     column: "message",
     query: (l) =>
-      sql`select r.id, coalesce(p.name->>'pt', 'Biblioteca de opções') as context, r.message->>'pt' as pt,
+      sql`select r.id, p.name->>'pt' as context, r.message->>'pt' as pt,
                  r.message->>${l} as value, r.position as sort,
                  p.id as obj_id, p.name->>'pt' as obj_name, 0 as obj_sort
           from option_rules r
-          left join product_versions pv on pv.id = r.product_version_id
-          left join products p on p.id = pv.product_id
+          join product_versions pv on pv.id = r.product_version_id
+          join products p on p.id = pv.product_id
           where r.message->>'pt' is not null
-            and (r.product_version_id is null or r.product_version_id in ${LIVE_VERSIONS})`,
+            and r.product_version_id in ${LIVE_VERSIONS}`,
   },
   {
     key: "variable.label",

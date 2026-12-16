@@ -17,14 +17,9 @@ const conditionOptions = (rule: Rule) =>
       : [condition.option],
   );
 
-/**
- * `library`: regras da biblioteca. Uma regra da biblioteca que fale de opções
- * que o produto não usa simplesmente não se aplica; só a ordem conta.
- */
 export function validateRules(
   options: readonly ProductOptionDef[],
   rules: readonly Rule[],
-  { library = false } = {},
 ): RuleIssue[] {
   const position = new Map(options.map((option, index) => [option.key, index]));
   const issues: RuleIssue[] = [];
@@ -35,13 +30,11 @@ export function validateRules(
     const target = "option" in rule.effect ? rule.effect.option : null;
 
     if (missing.length > 0 || (target && !position.has(target))) {
-      if (!library) {
-        const names = [...missing, ...(target && !position.has(target) ? [target] : [])];
-        issues.push({
-          index,
-          message: `Usa opções que o produto não tem: ${[...new Set(names)].join(", ")}`,
-        });
-      }
+      const names = [...missing, ...(target && !position.has(target) ? [target] : [])];
+      issues.push({
+        index,
+        message: `Usa opções que o produto não tem: ${[...new Set(names)].join(", ")}`,
+      });
       return;
     }
     if (target === null) return;

@@ -426,7 +426,6 @@ const check = (pricing: PricingModel) =>
     model: pricing,
     product: { name: "Portão", categoryId: "c", imageUrl: "/img.jpg" },
     productRules: [],
-    libraryRules: [],
   });
 const blocking = (pricing: PricingModel) =>
   check(pricing)

@@ -50,9 +50,8 @@ describe("validateRules", () => {
     expect(issues[0]?.message).toContain("Nenhum dos valores");
   });
 
-  it("opções que o produto não tem: erro no produto, ignorado na biblioteca", () => {
+  it("opções que o produto não tem: erro", () => {
     const rules = [rule({ effect: { type: "hide", option: "cor" } })];
     expect(validateRules(options, rules)).toHaveLength(1);
-    expect(validateRules(options, rules, { library: true })).toEqual([]);
   });
 });

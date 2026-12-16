@@ -27,7 +27,7 @@ export interface RuleValues {
 /**
  * Construtor de regras em dois passos: «1. Quando…» (as condições) e «2. Então…»
  * (o efeito), com a frase final ao vivo por cima do botão. Uma regra sem condições
- * pede a confirmação «Aplicar a todos os produtos».
+ * pede a confirmação «Aplicar sempre neste produto».
  */
 export function RuleForm({
   scope,
@@ -35,15 +35,12 @@ export function RuleForm({
   initial,
   options,
   issues = [],
-  affectedProducts,
 }: {
   scope: RuleScope;
   ruleId: string | null;
   initial: RuleValues;
   options: OptionInfo[];
   issues?: string[];
-  /** Produtos a que a regra se aplica, para dizer «Afeta: …». */
-  affectedProducts?: string[];
 }) {
   const [type, setType] = useState<RuleEffect["type"]>(initial.effect.type);
   const [target, setTarget] = useState("option" in initial.effect ? initial.effect.option : "");
@@ -111,7 +108,7 @@ export function RuleForm({
         {conditions.length === 0 && (rowCount === 0 || errors.conditions) && (
           <label className="text-ink flex min-h-10 items-center gap-2 text-sm pointer-coarse:min-h-11">
             <input type="checkbox" name="allProducts" className="size-4" />
-            {scope ? "Aplicar sempre neste produto" : "Aplicar a todos os produtos"}
+            Aplicar sempre neste produto
           </label>
         )}
         {errors.conditions && (
@@ -222,13 +219,6 @@ export function RuleForm({
         <p className="text-ink">
           {effectReady ? sentence : "Complete os dois passos para ver a frase."}
         </p>
-        {affectedProducts && (
-          <p className="text-steel text-[13px]">
-            {affectedProducts.length > 0
-              ? `Afeta: ${affectedProducts.join(", ")}`
-              : "Nenhum produto usa estas opções."}
-          </p>
-        )}
       </div>
 
       {issues.length > 0 && (

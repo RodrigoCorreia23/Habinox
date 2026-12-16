@@ -92,6 +92,13 @@
       "when": 1796040778678,
       "tag": "0012_opcoes_com_preco",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797449433410,
+      "tag": "0013_sem_regras_da_biblioteca",
+      "breakpoints": true
     }
   ]
 }

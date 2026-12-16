@@ -1,8 +1,4 @@
-/**
- * Regras da biblioteca só valem para opções da biblioteca: uma divisão criada
- * num produto pode ter a mesma chave (ex.: «cor») sem que uma regra partilhada
- * lhe toque. Puro.
- */
+/** As opções de que uma regra fala (ex.: para saber se uma medida está em uso). Puro. */
 import type { Rule } from "./schema";
 
 /** Todas as opções que uma regra lê ou afeta. */
@@ -16,12 +12,4 @@ export function ruleOptionKeys(rule: Rule): string[] {
   }
   if ("option" in rule.effect) keys.add(rule.effect.option);
   return [...keys];
-}
-
-/** Só as regras cujas opções são todas da biblioteca e estão no produto. */
-export function applicableLibraryRules<R extends Rule>(
-  rules: readonly R[],
-  libraryKeysInProduct: ReadonlySet<string>,
-): R[] {
-  return rules.filter((rule) => ruleOptionKeys(rule).every((key) => libraryKeysInProduct.has(key)));
 }

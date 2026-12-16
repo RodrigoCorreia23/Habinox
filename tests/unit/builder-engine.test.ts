@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseDecimal as d } from "@/lib/money";
-import { applicableLibraryRules, ruleOptionKeys, type Rule } from "@/lib/options";
+import { ruleOptionKeys, type Rule } from "@/lib/options";
 import { type PricedItem, withLineMargin } from "@/lib/pricing";
 
 const tube: PricedItem = { code: "T", name: "Tubo", unitCost: d("10"), margin: d("0.3") };
@@ -17,7 +17,7 @@ describe("withLineMargin", () => {
   });
 });
 
-describe("regras da biblioteca", () => {
+describe("opções de que uma regra fala", () => {
   const rule: Rule = {
     conditions: [{ option: "material", op: "eq", value: "inox" }],
     effect: { type: "hide", option: "cor" },
@@ -30,11 +30,5 @@ describe("regras da biblioteca", () => {
     };
     expect(ruleOptionKeys(compare).sort()).toEqual(["altura", "largura"]);
     expect(ruleOptionKeys(rule).sort()).toEqual(["cor", "material"]);
-  });
-
-  it("só se aplica quando todas as opções da regra são da biblioteca no produto", () => {
-    expect(applicableLibraryRules([rule], new Set(["material", "cor"]))).toHaveLength(1);
-    // «cor» deste produto é uma divisão própria: a regra partilhada não lhe toca
-    expect(applicableLibraryRules([rule], new Set(["material"]))).toHaveLength(0);
   });
 });

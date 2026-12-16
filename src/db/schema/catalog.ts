@@ -252,12 +252,17 @@ export const productOptionValues = pgTable(
   (table) => [primaryKey({ columns: [table.productOptionId, table.optionValueId] })],
 );
 
-/** Regras "se… então…"; sem versão de produto = regra da biblioteca. */
+/**
+ * Regras "se… então…" (combinações impossíveis) de uma versão de produto. As regras
+ * da biblioteca (sem versão) foram retiradas a 2026-12-16 (migração 0013).
+ */
 export const optionRules = pgTable(
   "option_rules",
   {
     id: uuid().defaultRandom().primaryKey(),
-    productVersionId: uuid().references(() => productVersions.id, { onDelete: "cascade" }),
+    productVersionId: uuid()
+      .notNull()
+      .references(() => productVersions.id, { onDelete: "cascade" }),
     position: integer().notNull().default(0),
     conditions: jsonb().$type<Condition[]>().notNull(),
     effect: jsonb().$type<RuleEffect>().notNull(),

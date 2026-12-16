@@ -50,7 +50,6 @@ import { VariableForm } from "../formula-forms";
 import { computePreview, lineExamples, sampleInput, sampleScope } from "../preview";
 import {
   conditionsText,
-  libraryRulesFor,
   locateProblems,
   type Problem,
   ruleIssuesAt,
@@ -112,27 +111,17 @@ export default async function ProductPage({
   const shown = working ?? published;
   const editable = working !== null;
 
-  const [
-    categories,
-    versionOptions,
-    library,
-    variables,
-    lines,
-    sources,
-    model,
-    vatRate,
-    libraryRuleRows,
-  ] = await Promise.all([
-    listLeafCategories(),
-    shown ? listVersionOptions(shown.id) : Promise.resolve([]),
-    listOptions(),
-    shown ? listVariables(shown.id) : Promise.resolve([]),
-    shown ? listLines(shown.id) : Promise.resolve([]),
-    listFormulaSources(),
-    shown ? loadPricingModel(shown.id) : Promise.resolve(null),
-    getVatRate(),
-    listRules(null),
-  ]);
+  const [categories, versionOptions, library, variables, lines, sources, model, vatRate] =
+    await Promise.all([
+      listLeafCategories(),
+      shown ? listVersionOptions(shown.id) : Promise.resolve([]),
+      listOptions(),
+      shown ? listVariables(shown.id) : Promise.resolve([]),
+      shown ? listLines(shown.id) : Promise.resolve([]),
+      listFormulaSources(),
+      shown ? loadPricingModel(shown.id) : Promise.resolve(null),
+      getVatRate(),
+    ]);
   const [rules, problems, publishedModel, costItems] = await Promise.all([
     shown ? listRules(shown.id) : Promise.resolve([]),
     working ? checkVersion(working.id) : Promise.resolve(null),
@@ -158,10 +147,6 @@ export default async function ProductPage({
   const ruleIssuesByIndex = model
     ? ruleIssuesAt(model, rules.map(toRule), optionInfo)
     : new Map<number, string[]>();
-  const libraryRules = libraryRulesFor(
-    libraryRuleRows,
-    new Set(optionInfo.map((option) => option.key)),
-  );
 
   const input = model ? sampleInput(model) : {};
   const preview = model && optionInfo.length > 0 ? computePreview(model, input, vatRate) : null;
@@ -269,7 +254,6 @@ export default async function ProductPage({
           })),
           lines: lines.map(({ line }) => ({ id: line.id, label: line.label })),
           rules: rules.map((rule) => ({ id: rule.id, rule: toRule(rule) })),
-          libraryRules: libraryRuleRows.map(toRule),
         })
       : [];
   const blockingCount = problems?.blocking.length ?? 0;
@@ -877,7 +861,6 @@ export default async function ProductPage({
                 {/* ── 3. Regras ── */}
                 <RulesSection
                   rules={rules}
-                  libraryRules={libraryRules}
                   options={optionInfo}
                   issuesByIndex={ruleIssuesByIndex}
                   scope={ruleScope}

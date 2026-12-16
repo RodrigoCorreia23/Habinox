@@ -60,7 +60,7 @@ export type IssueWhere =
   | { kind: "no-lines" }
   | { kind: "line"; index: number; label: string; lineKind: LineKind }
   | { kind: "variable"; index: number; name: string }
-  | { kind: "rule"; index: number; library: boolean }
+  | { kind: "rule"; index: number }
   | { kind: "margin"; items: MissingMargin[] }
   | { kind: "defaults" }
   /** Artigos que desapareceram do ERP (só o checkVersion sabe, lê a BD). */
@@ -80,8 +80,6 @@ export interface ModelCheckInput {
   product: { name: string; categoryId: string | null; imageUrl: string | null };
   /** Regras desta versão (product_version_id = versão), pela ordem. */
   productRules: Rule[];
-  /** Regras da biblioteca (sem versão), pela ordem. */
-  libraryRules: Rule[];
 }
 
 const n = (value: number) => new Intl.NumberFormat("pt-PT").format(value);
@@ -229,14 +227,6 @@ export function checkPricingModel(input: ModelCheckInput): VersionIssue[] {
     block(`Regra ${issue.index + 1} do produto: ${issue.message}`, {
       kind: "rule",
       index: issue.index,
-      library: false,
-    });
-  }
-  for (const issue of validateRules(options, input.libraryRules, { library: true })) {
-    block(`Regra ${issue.index + 1} da biblioteca: ${issue.message}`, {
-      kind: "rule",
-      index: issue.index,
-      library: true,
     });
   }
 

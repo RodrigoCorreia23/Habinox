@@ -125,7 +125,6 @@ function product(
       imageUrl: partial.imageUrl === undefined ? "/img/portao.jpg" : partial.imageUrl,
     },
     productRules: partial.productRules ?? [],
-    libraryRules: [],
   };
 }
 

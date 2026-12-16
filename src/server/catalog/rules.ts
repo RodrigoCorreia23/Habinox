@@ -1,46 +1,31 @@
 /**
- * Regras "se… então…": do produto (numa versão) ou da biblioteca
- * (sem versão, valem em todos os produtos que usem as opções).
+ * Regras "se… então…" de uma versão de produto (as combinações impossíveis do passo
+ * «Rever e publicar»; as da biblioteca foram retiradas a 2026-12-16, migração 0013).
  * E a validação e publicação de uma versão de produto.
  */
-import { and, asc, eq, inArray, isNotNull, isNull, max } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import {
-  formulaLines,
-  materials,
-  optionDefinitions,
-  optionRules,
-  productOptions,
-  products,
-  productVersions,
-} from "@/db/schema";
+import { formulaLines, materials, optionRules, products, productVersions } from "@/db/schema";
 import type { LocalizedText } from "@/lib/localized";
 import { conditionsSchema, ruleEffectSchema, type Rule } from "@/lib/options";
 import { type LineKind, type MeasureBounds, tierRange, unusedTiersWarning } from "@/lib/pricing";
 import { loadPricingModel } from "./formula";
-import { listCurrentVersions, type ProductRef } from "./options";
 import { editableVersion, type Result } from "./products";
 import { checkPricingModel, modelItemCodes, type VersionIssue } from "./version-check";
 
 export type RuleRow = typeof optionRules.$inferSelect;
 
-export async function listRules(versionId: string | null) {
+export async function listRules(versionId: string) {
   return db
     .select()
     .from(optionRules)
-    .where(
-      versionId
-        ? eq(optionRules.productVersionId, versionId)
-        : isNull(optionRules.productVersionId),
-    )
+    .where(eq(optionRules.productVersionId, versionId))
     .orderBy(asc(optionRules.position));
 }
 
 export const ruleInputSchema = z
   .object({
-    // Sem condições = vale sempre. A action só deixa passar com a confirmação
-    // explícita «Aplicar a todos os produtos» (allProducts=on).
     conditions: conditionsSchema,
     effect: ruleEffectSchema,
     message: z.string().trim().max(300),
@@ -52,18 +37,16 @@ export const ruleInputSchema = z
 export type RuleInput = z.infer<typeof ruleInputSchema>;
 
 export async function saveRule(
-  versionId: string | null,
+  versionId: string,
   id: string | null,
   input: RuleInput,
 ): Promise<Result<keyof RuleInput>> {
   return db.transaction(async (tx) => {
-    if (versionId && !(await editableVersion(tx, versionId))) {
+    if (!(await editableVersion(tx, versionId))) {
       return { ok: false, message: "Esta versão já não se pode editar" };
     }
     const message: LocalizedText | null = input.message ? { pt: input.message } : null;
-    const scope = versionId
-      ? eq(optionRules.productVersionId, versionId)
-      : isNull(optionRules.productVersionId);
+    const scope = eq(optionRules.productVersionId, versionId);
     if (id) {
       const updated = await tx
         .update(optionRules)
@@ -95,62 +78,12 @@ export async function removeRule(id: string): Promise<Result> {
   return db.transaction(async (tx) => {
     const [rule] = await tx.select().from(optionRules).where(eq(optionRules.id, id));
     if (!rule) return { ok: false, message: "Regra não encontrada" };
-    if (rule.productVersionId && !(await editableVersion(tx, rule.productVersionId))) {
+    if (!(await editableVersion(tx, rule.productVersionId))) {
       return { ok: false, message: "Esta versão já não se pode editar" };
     }
     await tx.delete(optionRules).where(eq(optionRules.id, id));
     return { ok: true, id };
   });
-}
-
-/** Opções de que uma regra fala: as das condições e a que ela afeta. */
-export function ruleOptionKeys(rule: Pick<RuleRow, "conditions" | "effect">): string[] {
-  const keys = rule.conditions.flatMap((condition) =>
-    "value" in condition && typeof condition.value === "object"
-      ? [condition.option, condition.value.option]
-      : [condition.option],
-  );
-  if ("option" in rule.effect) keys.push(rule.effect.option);
-  return [...new Set(keys)];
-}
-
-/**
- * Produtos a que cada regra da biblioteca se aplica: os que usam todas as opções
- * de que a regra fala (na versão publicada ou na que se está a preparar).
- * Devolve id da regra → produtos, por ordem alfabética.
- */
-export async function listLibraryRuleProducts(
-  rules: Pick<RuleRow, "id" | "conditions" | "effect">[],
-): Promise<Map<string, ProductRef[]>> {
-  const result = new Map<string, ProductRef[]>();
-  const versions = await listCurrentVersions();
-  if (versions.size === 0 || rules.length === 0) return result;
-  const rows = await db
-    .select({ versionId: productOptions.productVersionId, key: optionDefinitions.key })
-    .from(productOptions)
-    .innerJoin(optionDefinitions, eq(optionDefinitions.id, productOptions.optionId))
-    .where(inArray(productOptions.productVersionId, [...versions.keys()]));
-  const keysByVersion = new Map<string, Set<string>>();
-  for (const row of rows) {
-    const keys = keysByVersion.get(row.versionId) ?? new Set<string>();
-    keys.add(row.key);
-    keysByVersion.set(row.versionId, keys);
-  }
-  for (const rule of rules) {
-    const needed = ruleOptionKeys(rule);
-    const found = new Map<string, ProductRef>();
-    for (const [versionId, keys] of keysByVersion) {
-      if (needed.every((key) => keys.has(key))) {
-        const product = versions.get(versionId)!;
-        found.set(product.id, product);
-      }
-    }
-    result.set(
-      rule.id,
-      [...found.values()].sort((a, b) => a.name.localeCompare(b.name, "pt")),
-    );
-  }
-  return result;
 }
 
 // ── Validar e publicar ──────────────────────────────────────────────────────
@@ -185,7 +118,7 @@ export async function checkVersionIssues(versionId: string): Promise<VersionIssu
     .innerJoin(products, eq(products.id, productVersions.productId))
     .where(eq(productVersions.id, versionId));
   const toRule = (row: RuleRow): Rule => ({ conditions: row.conditions, effect: row.effect });
-  const [versionRules, libraryRules] = await Promise.all([listRules(versionId), listRules(null)]);
+  const versionRules = await listRules(versionId);
   const issues = checkPricingModel({
     model,
     product: {
@@ -194,7 +127,6 @@ export async function checkVersionIssues(versionId: string): Promise<VersionIssu
       imageUrl: owner?.imageUrl ?? null,
     },
     productRules: versionRules.map(toRule),
-    libraryRules: libraryRules.map(toRule),
   });
   const { options } = model.input;
 

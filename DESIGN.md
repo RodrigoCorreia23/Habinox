@@ -161,7 +161,7 @@ Em ecrãs estreitos os títulos descem com `clamp()`; nunca ficam fixos.
 ### Moldura
 
 - **Barra lateral grafite** `rail #181715` (o `night-surface` da loja) com o logótipo branco a 125×24 e «Backoffice» em `rail-muted`. Fixa ao scroll a partir de 1024px (240px de largura); abaixo disso passa a uma barra de topo de 56px com o menu, que abre uma folha à esquerda com a mesma navegação.
-- **Navegação agrupada pelo trabalho:** Painel · Guia (tutorial passo a passo) · Vendas (Encomendas, Clientes) · Catálogo, pela ordem em que se cria (Categorias, Opções, Regras indentada, Produtos) · Custos (Materiais e custos, Mão de obra) · Configuração (Traduções, Parâmetros). Ícones lucide de 16px, traço 1,5. Item ativo: fundo `rail-active`, texto `rail-text-strong` e um **traço âmbar de 2×12px** à esquerda (a única marca de «está aqui»). Ativo = o endereço mais longo que é prefixo da página.
+- **Navegação agrupada pelo trabalho:** Painel · Guia (tutorial passo a passo) · Vendas (Encomendas, Clientes) · Catálogo, pela ordem em que se cria (Categorias, Opções, Produtos) · Custos (Materiais e custos, Mão de obra) · Configuração (Traduções, Parâmetros). Ícones lucide de 16px, traço 1,5. Item ativo: fundo `rail-active`, texto `rail-text-strong` e um **traço âmbar de 2×12px** à esquerda (a única marca de «está aqui»). Ativo = o endereço mais longo que é prefixo da página.
 - **Contagens só quando há trabalho** (Encomendas por tratar, materiais que precisam de atenção, secções sem margem): quadrado âmbar de 6px e o número; o leitor de ecrã ouve «Encomendas, 3 por tratar».
 - **Rodapé da barra:** saúde do ERP (ponto verde/âmbar/vermelho e «Custos do ERP: ontem às 20:46»), «Ver a loja» e a sessão com «Sair».
 

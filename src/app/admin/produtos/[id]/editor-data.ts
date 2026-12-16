@@ -42,7 +42,6 @@ export function locateProblems(input: {
   variables: { id: string; label: string }[];
   lines: { id: string; label: string }[];
   rules: { id: string; rule: Rule }[];
-  libraryRules: Rule[];
 }): Problem[] {
   const { model, options } = input;
   const problems: Problem[] = [];
@@ -67,13 +66,6 @@ export function locateProblems(input: {
       "regras",
       `Regra ${issue.index + 1}: ${issue.message}.`,
       rule ? `#regra-${rule.id}` : "#regras",
-    );
-  }
-  for (const issue of validateRules(model.input.options, input.libraryRules, { library: true })) {
-    add(
-      "regras",
-      `Regra ${issue.index + 1} da biblioteca: ${issue.message}.`,
-      "/admin/opcoes/regras",
     );
   }
 
@@ -200,24 +192,6 @@ export function sampleDescription(
     })
     .filter(Boolean)
     .join(" · ");
-}
-
-/** Regras da biblioteca que só falam de opções deste produto. */
-export function libraryRulesFor<T extends { conditions: Condition[]; effect: Rule["effect"] }>(
-  rows: T[],
-  usedKeys: Set<string>,
-): T[] {
-  return rows.filter((row) => {
-    const keys = [
-      ...row.conditions.flatMap((condition) =>
-        "value" in condition && typeof condition.value === "object"
-          ? [condition.option, condition.value.option]
-          : [condition.option],
-      ),
-      ...("option" in row.effect ? [row.effect.option] : []),
-    ];
-    return keys.length > 0 && keys.every((key) => usedKeys.has(key));
-  });
 }
 
 /** Impressão digital do modelo de preço: muda quando opções, linhas ou custos mudam. */

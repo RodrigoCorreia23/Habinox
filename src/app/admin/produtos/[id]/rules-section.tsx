@@ -3,7 +3,6 @@
  * pelo assistente (wizard-view.tsx): a lista de regras do produto e o diálogo
  * de publicar. Assim as duas vistas não divergem.
  */
-import Link from "next/link";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { ConfirmDialog } from "@/components/admin/confirm-dialog";
 import type { OptionInfo } from "@/components/admin/conditions-editor";
@@ -40,11 +39,8 @@ export function DangerZone({ children }: { children: React.ReactNode }) {
   );
 }
 
-type LibraryRuleRow = Pick<RuleRow, "id" | "conditions" | "effect" | "message">;
-
 export function RulesSection({
   rules,
-  libraryRules,
   options,
   issuesByIndex,
   scope,
@@ -54,8 +50,6 @@ export function RulesSection({
   description = "Combinações que não se fazem, ou que mudam o que o cliente pode escolher.",
 }: {
   rules: RuleRow[];
-  /** Regras da biblioteca que usam as opções deste produto. */
-  libraryRules: LibraryRuleRow[];
   options: OptionInfo[];
   issuesByIndex: Map<number, string[]>;
   /** Produto e versão das regras; null = sem versão. */
@@ -152,36 +146,6 @@ export function RulesSection({
           />
         </AddRow>
       )}
-      <div className="mt-6">
-        <h3 className="text-ink text-[15px]/[22px] font-semibold">
-          Também se aplicam (da biblioteca)
-        </h3>
-        {libraryRules.length > 0 ? (
-          <ul className="text-ink-soft mt-2 grid list-disc gap-1 pl-5 text-sm">
-            {libraryRules.map((rule) => (
-              <li key={rule.id}>
-                {describeRule(
-                  {
-                    conditions: rule.conditions,
-                    effect: rule.effect,
-                    message: rule.message?.pt ?? "",
-                  },
-                  options,
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-steel mt-1 text-sm">
-            Nenhuma regra da biblioteca usa as opções deste produto.
-          </p>
-        )}
-        <p className="mt-2 text-[13px]">
-          <Link href="/admin/opcoes/regras" className="link-admin">
-            Ver as regras da biblioteca
-          </Link>
-        </p>
-      </div>
     </Section>
   );
 }

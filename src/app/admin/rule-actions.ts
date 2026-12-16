@@ -14,12 +14,13 @@ export type RuleFormState = {
   fieldErrors?: Record<string, string>;
 } | null;
 
-/** Onde a regra vive: num rascunho de produto ou na biblioteca. */
-export type RuleScope = { productId: string; versionId: string } | null;
+/** Onde a regra vive: no rascunho de um produto (as da biblioteca foram retiradas). */
+export type RuleScope = { productId: string; versionId: string };
 
 const uuid = z.uuid();
-const pathOf = (scope: RuleScope) =>
-  scope ? `/admin/produtos/${scope.productId}` : "/admin/opcoes/regras";
+const pathOf = (scope: RuleScope) => `/admin/produtos/${scope.productId}`;
+const validScope = (scope: RuleScope) =>
+  uuid.safeParse(scope.productId).success && uuid.safeParse(scope.versionId).success;
 
 export async function saveRuleAction(
   scope: RuleScope,
@@ -28,8 +29,7 @@ export async function saveRuleAction(
   formData: FormData,
 ): Promise<RuleFormState> {
   const session = await requireAdmin(pathOf(scope));
-  if (scope && !uuid.safeParse(scope.versionId).success)
-    return { ok: false, message: "Pedido inválido" };
+  if (!validScope(scope)) return { ok: false, message: "Pedido inválido" };
   let conditions: unknown;
   try {
     conditions = JSON.parse(String(formData.get("conditions") || "[]"));
@@ -42,10 +42,12 @@ export async function saveRuleAction(
     conditions.length === 0 &&
     formData.get("allProducts") !== "on"
   ) {
-    const message = scope
-      ? "Esta regra aplica-se sempre neste produto: confirme marcando a opção."
-      : "Esta regra aplica-se a todos os produtos: confirme marcando a opção.";
-    return { ok: false, fieldErrors: { conditions: message } };
+    return {
+      ok: false,
+      fieldErrors: {
+        conditions: "Esta regra aplica-se sempre neste produto: confirme marcando a opção.",
+      },
+    };
   }
   const type = String(formData.get("effectType") ?? "");
   const option = String(formData.get("effectOption") ?? "");
@@ -71,11 +73,11 @@ export async function saveRuleAction(
     }
     return { ok: false, fieldErrors };
   }
-  const result = await saveRule(scope?.versionId ?? null, ruleId, parsed.data);
+  const result = await saveRule(scope.versionId, ruleId, parsed.data);
   if (!result.ok) return { ok: false, message: result.message };
   log.info("rule.saved", {
     ruleId: result.id,
-    versionId: scope?.versionId ?? null,
+    versionId: scope.versionId,
     userId: session.user.id,
   });
   translateInBackground();
@@ -96,7 +98,7 @@ export async function removeRuleAction(
   ruleId: string,
 ): Promise<void & RemoveRuleResult> {
   const session = await requireAdmin(pathOf(scope));
-  if (!uuid.safeParse(ruleId).success)
+  if (!validScope(scope) || !uuid.safeParse(ruleId).success)
     return { ok: false, message: "Pedido inválido" } as void & RemoveRuleResult;
   const result = await removeRule(ruleId);
   if (result.ok) log.info("rule.removed", { ruleId, userId: session.user.id });

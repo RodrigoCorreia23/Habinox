@@ -39,7 +39,6 @@ import type { OptionInfo } from "../formula-forms";
 import { computePreview, sampleInput } from "../preview";
 import { CostsStep, MeasuresStep } from "./builder";
 import {
-  libraryRulesFor,
   ruleIssuesAt,
   sampleDescription,
   stampOf,
@@ -103,7 +102,6 @@ export async function WizardView({
     builderSources,
     vatRate,
     rules,
-    libraryRuleRows,
     lines,
     publishedModel,
     versionOptions,
@@ -116,7 +114,6 @@ export async function WizardView({
     listBuilderSources(),
     getVatRate(),
     listRules(shown.id),
-    listRules(null),
     listLines(shown.id),
     working && published ? loadPricingModel(published.id) : Promise.resolve(null),
     listVersionOptions(shown.id),
@@ -205,7 +202,6 @@ export async function WizardView({
     if (where.kind === "variable")
       return { href: `${base}?vista=avancado#contas`, label: "Avançado" };
     if (where.kind === "rule") {
-      if (where.library) return { href: "/admin/opcoes/regras", label: "Regras da biblioteca" };
       const rule = rules[where.index];
       return { href: hrefOf(6, rule ? `#regra-${rule.id}` : "#regras"), label: "passo 6" };
     }
@@ -478,10 +474,6 @@ export async function WizardView({
           <RulesSection
             title="Combinações impossíveis (regras)"
             rules={rules}
-            libraryRules={libraryRulesFor(
-              libraryRuleRows,
-              new Set(optionInfo.map((option) => option.key)),
-            )}
             options={optionInfo}
             issuesByIndex={
               model
