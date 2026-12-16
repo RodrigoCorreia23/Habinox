@@ -237,12 +237,12 @@ Português de Portugal, na voz da oficina. Os botões dizem o que fazem («Criar
 
 Ficheiros em `public/brand/`, redesenhados em SVG a 2026-10-26 a partir do único original que existe (JPEG); **a validar com o Bruno**.
 
-| Ficheiro                      | Uso                                                                                                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `habinox-logo.svg`            | Logótipo completo, com "Trabalhos e soluções em inox" (documentos, emails, cartazes); só a partir de ~100px de altura, abaixo disso o slogan não se lê |
-| `habinox-logo-sem-slogan.svg` | Fundos claros (backoffice, documentos)                                                                                                                 |
-| `habinox-simbolo.svg`         | Só o símbolo (favicon = `src/app/icon.svg`, espaços pequenos)                                                                                          |
-| `habinox-logo-branco.svg`     | **Loja** (cabeçalho e rodapé, sobre o fundo escuro) e barra do backoffice                                                                              |
+| Ficheiro                      | Uso                                                                                                                                                                                      |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `habinox-logo.svg`            | Logótipo completo, com "Trabalhos e soluções em inox" (documentos, emails, cartazes); só a partir de ~100px de altura, abaixo disso o slogan não se lê                                   |
+| `habinox-logo-sem-slogan.svg` | Fundos claros (backoffice, documentos)                                                                                                                                                   |
+| `habinox-simbolo.svg`         | Só o símbolo (espaços pequenos). O favicon é o «H®» em Fraunces sobre grafite (`src/app/icon.png`, `apple-icon.png`), como o logótipo em texto                                           |
+| `habinox-logo-branco.svg`     | Sobre fundo escuro fora da app (documentos, cartazes). Na loja e no backoffice o logótipo é o texto «HABINOX®» em Fraunces, como na página inicial (`src/components/brand/wordmark.tsx`) |
 
 - Cores do logótipo: azul `#2005A2` e cinzento `#8D8F8C`. Na loja escura usa-se só a versão branca.
 - Altura mínima do logótipo sem slogan: 24px; abaixo disso, usar o símbolo. Não deformar, não recolorir além da versão branca, não pôr sobre fotografia sem fundo liso ou escurecido.
