@@ -10,6 +10,13 @@ export const COMPANY = {
   registry: "[Conservatória do Registo Comercial e n.º de matrícula]",
   capital: "[capital social]",
   address: "Núcleo Industrial de Antas, 4740-016 Antas, Esposende, Portugal",
+  /** A mesma morada por partes, para os dados estruturados (SEO). */
+  postal: {
+    street: "Núcleo Industrial de Antas",
+    postalCode: "4740-016",
+    locality: "Esposende",
+    country: "PT",
+  },
   email: "geral@habinox.pt",
   phone: "253 873 429",
   mobile: "969 413 616",

@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { intlLocale } from "@/i18n/locales";
+import { routing } from "@/i18n/routing";
+import { openGraphBase, pageAlternates } from "@/lib/seo";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
@@ -18,6 +21,15 @@ export async function generateMetadata({
     ? {
         title: `${data.category.name} · Habinox`,
         description: data.category.description ?? undefined,
+        alternates: pageAlternates(locale, `/loja/${categoria}`, routing.locales),
+        openGraph: {
+          ...openGraphBase(intlLocale(locale)),
+          title: `${data.category.name} · Habinox`,
+          description: data.category.description ?? undefined,
+          url: `/${locale}/loja/${categoria}`,
+          // Sem imagem própria, a fotografia PROVISÓRIA do cartão (trocar pelas obras).
+          images: [data.category.imageUrl ?? provisionalCategoryPhoto(data.category.slug)],
+        },
       }
     : {};
 }

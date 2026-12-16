@@ -17,7 +17,15 @@
 
 ### Retomar aqui (última sessão: 2026-12-16)
 
-- **2026-12-16, backoffice: arquivar produtos e fim das regras da biblioteca (por enviar):**
+- **2026-12-16, SEO básico:**
+  - **`/sitemap.xml`** (`src/app/sitemap.ts`, lido da BD a cada pedido, por isso o que se publica aparece logo e o build não precisa da BD): página inicial, categorias com produtos, produtos publicados e não arquivados numa categoria não arquivada (data = publicação da versão) e páginas legais, em cada língua visível, com os alternativos quando há mais de uma. `/loja` fica de fora (redireciona). Consulta em `src/server/seo.ts`.
+  - **`/robots.txt`** (`src/app/robots.ts`): **fora de produção (`NEXT_PUBLIC_APP_ENV` ≠ `production`) não se indexa nada**, para o staging e as pré-visualizações da Vercel nunca irem ao Google; em produção só fecha `/admin` e `/api` e indica o sitemap. As páginas privadas da loja (carrinho, checkout, conta, encomenda, pré-visualizar, registo e passwords) levam `noindex` na própria página e **não** se bloqueiam no robots: bloqueadas, o Google não as lia e não via o `noindex` (o carrinho está ligado em todas as páginas). `registo`, `recuperar-password` e `nova-password` ganharam o `noindex`.
+  - **Canónico e `hreflang` por página** (inicial, categoria, produto e páginas legais), só com as línguas visíveis; nunca no layout (a loja toda apontaria para a inicial). **URL base = `BETTER_AUTH_URL`** (`metadataBase` no layout de `[locale]`); não há variável nova.
+  - **Open Graph:** nome, língua e tipo comuns (`openGraphBase`, porque o `openGraph` da página substitui o do layout); imagem da categoria (sem imagem, a fotografia PROVISÓRIA do cartão: trocar com as outras) e do produto.
+  - **JSON-LD:** `LocalBusiness` na página inicial (dados de `src/content/legal/company.ts`, que ganhou a morada por partes) e `Product` na página do produto, com o `<` escapado. **Sem `offers`:** cada produto é por medida e não há preço único; os resultados com preço no Google dependem de decidir o «Preço desde» (pendente).
+  - Regras puras em `src/lib/seo.ts`, testadas em `tests/unit/seo.test.ts` (11); e2e `tests/e2e/seo.spec.ts`. Verificado: formatação, lint (só o aviso antigo), tipos, **531 testes unitários (51 ficheiros)**, build e **15 e2e**. Dados dos e2e apagados.
+
+- **2026-12-16, backoffice: arquivar produtos (`7b9cb62`) e fim das regras da biblioteca (`39fe75a`):**
   - **Arquivar e repor produtos.** No passo 1 do assistente (e no fim da Montra, no Avançado) há uma **Zona de perigo** com «Arquivar produto», que pede confirmação num diálogo (diz que sai da loja, que quem o tem no carrinho o vê indisponível e que as encomendas não mudam). Arquivado: etiqueta «Arquivado» em vez de «Na loja», «Arquivado a …» no cabeçalho, sem «Ver na loja», e um aviso com «Repor produto», que o devolve com a versão publicada. Não se repõe um produto de uma categoria arquivada (a mensagem diz o que fazer). Nada se apaga. Regras puras em `src/lib/product-archive.ts` (testadas em `tests/unit/product-archive.test.ts`); `setProductArchived` em `src/server/catalog/products.ts`; `archiveProductAction` em `src/app/admin/produtos/actions.ts`; botões em `src/app/admin/produtos/archive-zone.tsx`. A lista já tinha o filtro «Arquivados». Guia atualizado (capítulo dos produtos).
   - **Regras da biblioteca retiradas.** Migração `0013_sem_regras_da_biblioteca`: copia cada regra da biblioteca para cada versão de produto onde se aplicava (todas as opções de que fala são opções da biblioteca dessa versão), com a posição, a mensagem e o estado das traduções, apaga as da biblioteca e põe `option_rules.product_version_id` a `NOT NULL`. A loja não muda (verificado: no portão da demonstração, Inox continua a esconder a Cor). Saíram a página `/admin/opcoes/regras`, `applicableLibraryRules`, `libraryRulesFor`, `listLibraryRuleProducts`, o «Também se aplicam (da biblioteca)» do editor, a opção `library` de `validateRules` e o campo `libraryRules` do `checkPricingModel`. As regras escrevem-se no produto (passo 6, «Combinações impossíveis»). O `scripts/demo/loja-demo.sql` cria a regra no produto.
   - Verificado: formatação, lint (só o aviso antigo de `cenas.js`), tipos, **520 testes unitários (50 ficheiros)**, **14 e2e**; arquivar, repor e a regra ensaiados no browser. Dados dos e2e apagados.
@@ -105,6 +113,7 @@
 | Tradução automática do catálogo com o Claude                                                                                                                                         | ✅ falta a `ANTHROPIC_API_KEY` da Habinox                 | `src/server/translation/`                            |
 | Redesenho do backoffice ("Ficha de fabrico")                                                                                                                                         | ✅                                                        | `src/components/admin/`                              |
 | Custos e margens por produto; cores importadas do Odoo                                                                                                                               | ✅                                                        | `src/server/catalog/cost-overrides.ts`               |
+| SEO básico (sitemap, robots, canónico e `hreflang`, Open Graph, JSON-LD sem preço)                                                                                                   | ✅ falta o «Preço desde» para o preço no Google           | `src/lib/seo.ts`, `src/app/sitemap.ts`               |
 | Construtor de produto (divisões, base, margem por linha, copiar divisão)                                                                                                             | ✅ falta mostrar ao Bruno                                 | `src/app/admin/produtos/[id]/builder.tsx`            |
 
 ### Próximos passos sugeridos (por ordem)
@@ -422,6 +431,7 @@ Notas:
 - Build de staging/prod: `pnpm db:migrate && next build`.
 - **Resend** com domínio verificado (obrigatório fora de dev). **Sentry** opcional por agora.
 - Configurar `trustedOrigins` do Better Auth para os URLs de preview da Vercel.
+- **SEO:** na Vercel, `NEXT_PUBLIC_APP_ENV` tem de ser `production` só em Production e `staging` em Preview/staging: o `robots.txt` só deixa indexar quando vale `production`. Os canónicos, o sitemap e o Open Graph usam o `BETTER_AUTH_URL`, que tem de ser o domínio final da loja (domínio principal ou subdomínio, por decidir).
 - `vercel.json` com crons só quando existir o primeiro job real (sync Odoo).
 
 ### Fase 0 (próximo trabalho real; não depende do deploy)
@@ -553,7 +563,7 @@ Notas:
        - As regras da biblioteca ficaram no código, sem menu, até serem retiradas a 2026-12-16 (migração 0013, copiadas para os produtos).
 4. 🟡 **Sincronização Odoo feita com o adaptador fake (2026-11-04)** em `src/server/sync/odoo/`: `ErpClient` + `FakeErpClient` (6 artigos de exemplo), `planSync` puro e testado (cria, atualiza, histórico só quando o custo muda, marca desaparecidos sem apagar, ignora inválidos e repetidos, resposta vazia não marca nada), `syncErpMaterials` numa transação com advisory lock e registo em `sync_runs`; job `odoo-sync` no cron. O fake só corre em development; noutro ambiente o job falha até existir o adaptador real. Ensaiado contra o Postgres local. Falta: adaptador Odoo (API JSON-2), `vercel.json` com o cron diário, botão "sincronizar agora" e avisos no backoffice, limiar de variação de custo que pede aprovação (pergunta 45 da fase 0).
 5. RGPD: consentimentos no registo **feitos (2026-11-05)** — termos/privacidade obrigatórios e contacto comercial opcional, gravados em `consents` (`source: sign_up`); apagamento de contas e retirar o consentimento comercial também feitos (ver "RGPD: consentimento e apagamento").
-6. Visualizador GLB (react-three-fiber), SEO básico, templates HTML de email.
+6. Visualizador GLB (react-three-fiber), templates HTML de email. (SEO básico feito a 2026-12-16.)
 
 ### Pequenas pendências técnicas
 

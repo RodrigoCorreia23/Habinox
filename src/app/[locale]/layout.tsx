@@ -1,4 +1,7 @@
 import type { Metadata } from "next";
+import { intlLocale } from "@/i18n/locales";
+import { openGraphBase } from "@/lib/seo";
+import { siteUrl } from "@/server/seo";
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
@@ -22,7 +25,17 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Metadata" });
-  return { title: t("title"), description: t("description") };
+  // Sem canónico aqui: cada página põe o seu (senão a loja toda apontava para a inicial).
+  return {
+    metadataBase: new URL(siteUrl()),
+    title: t("title"),
+    description: t("description"),
+    openGraph: {
+      ...openGraphBase(intlLocale(locale)),
+      title: t("title"),
+      description: t("description"),
+    },
+  };
 }
 
 export default async function LocaleLayout({ children, params }: LayoutProps<"/[locale]">) {

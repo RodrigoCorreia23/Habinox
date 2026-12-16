@@ -1,5 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { intlLocale } from "@/i18n/locales";
+import { COMPANY } from "@/content/legal/company";
+import { jsonLdScript, openGraphBase, organizationLd, pageAlternates } from "@/lib/seo";
+import { siteUrl } from "@/server/seo";
+import { routing } from "@/i18n/routing";
 import Image from "next/image";
 import { getMessages, getTranslations, setRequestLocale } from "next-intl/server";
 import { LegalLinks } from "@/components/shop/legal-links";
@@ -20,7 +25,17 @@ import styles from "./home.module.css";
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: "Home" });
-  return { title: t("title"), description: t("description") };
+  return {
+    title: t("title"),
+    description: t("description"),
+    alternates: pageAlternates(locale, "", routing.locales),
+    openGraph: {
+      ...openGraphBase(intlLocale(locale)),
+      title: t("title"),
+      description: t("description"),
+      url: `/${locale}`,
+    },
+  };
 }
 
 /** As palavras dos títulos chegam uma a uma, presas ao scroll. */
@@ -93,6 +108,10 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[lo
 
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationLd(COMPANY, siteUrl())) }}
+      />
       <header className={styles.top}>
         <a href="#loja" className={styles.logo} aria-label={t("nav.home")} data-logo>
           HABINOX<sup>®</sup>
