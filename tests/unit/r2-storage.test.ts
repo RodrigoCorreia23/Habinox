@@ -1,0 +1,56 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { R2Storage } from "@/server/storage";
+
+const storage = new R2Storage("conta123", "chave", "segredo", "habinox-demo");
+const BASE = "https://conta123.r2.cloudflarestorage.com/habinox-demo";
+
+function mockFetch(response: Response) {
+  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(response);
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+const sent = (fetchMock: ReturnType<typeof mockFetch>) => fetchMock.mock.calls[0]![0] as Request;
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("R2Storage", () => {
+  it("guarda com PUT assinado no bucket", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 200 }));
+    await storage.put("produtos/a.webp", Buffer.from("x"), "image/webp");
+    const request = sent(fetchMock);
+    expect(request.method).toBe("PUT");
+    expect(request.url).toBe(`${BASE}/produtos/a.webp`);
+    expect(request.headers.get("Content-Type")).toBe("image/webp");
+    expect(request.headers.get("Authorization")).toMatch(/^AWS4-HMAC-SHA256 Credential=chave\//);
+  });
+
+  it("falha se o R2 recusar guardar", async () => {
+    mockFetch(new Response("negado", { status: 403 }));
+    await expect(storage.put("produtos/a.webp", Buffer.from("x"), "image/webp")).rejects.toThrow(
+      /403/,
+    );
+  });
+
+  it("lê o ficheiro e o tipo; 404 dá null", async () => {
+    mockFetch(
+      new Response("abc", { status: 200, headers: { "Content-Type": "model/gltf-binary" } }),
+    );
+    const object = await storage.get("modelos/m.glb");
+    expect(object?.body.toString()).toBe("abc");
+    expect(object?.contentType).toBe("model/gltf-binary");
+    mockFetch(new Response(null, { status: 404 }));
+    expect(await storage.get("modelos/m.glb")).toBeNull();
+  });
+
+  it("apagar um ficheiro que já não existe não é erro", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 404 }));
+    await storage.delete("produtos/a.webp");
+    expect(sent(fetchMock).method).toBe("DELETE");
+  });
+
+  it("recusa chaves que saem do bucket", async () => {
+    mockFetch(new Response(null, { status: 200 }));
+    await expect(storage.get("../outro/x")).rejects.toThrow(/Chave inválida/);
+  });
+});

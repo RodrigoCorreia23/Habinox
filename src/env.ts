@@ -23,6 +23,14 @@ export const serverEnvSchema = z
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
     // Pasta das imagens enviadas no backoffice (só em development; em produção usa-se o R2).
     STORAGE_DIR: z.string().min(1).optional(),
+    // Cloudflare R2 (API S3): imagens e modelos fora de development. Ou as quatro, ou nenhuma.
+    R2_ACCOUNT_ID: z.string().min(1).optional(),
+    R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    R2_BUCKET: z.string().min(1).optional(),
+    // ERP: "fake" usa os artigos de teste (development e demonstrações); "odoo" quando existir.
+    // Vazio: fake em development, nenhum nos outros ambientes.
+    ERP_ADAPTER: z.enum(["fake"]).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.NEXT_PUBLIC_APP_ENV !== "development" && !env.RESEND_API_KEY) {
@@ -31,6 +39,19 @@ export const serverEnvSchema = z
         path: ["RESEND_API_KEY"],
         message:
           "obrigatório fora de development (senão os links de verificação iriam para os logs)",
+      });
+    }
+    const r2 = [
+      env.R2_ACCOUNT_ID,
+      env.R2_ACCESS_KEY_ID,
+      env.R2_SECRET_ACCESS_KEY,
+      env.R2_BUCKET,
+    ].filter(Boolean).length;
+    if (r2 !== 0 && r2 !== 4) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["R2_BUCKET"],
+        message: "o R2 precisa das quatro variáveis R2_* (ou de nenhuma)",
       });
     }
     if (env.RESEND_API_KEY && !env.EMAIL_FROM) {

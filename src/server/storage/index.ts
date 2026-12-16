@@ -1,10 +1,12 @@
 /**
  * Armazenamento de ficheiros (imagens do catálogo; mais tarde GLB e ficheiros
- * técnicos). Atrás de uma interface, como as outras integrações: por agora só o
- * adaptador local (uma pasta fora do git); o Cloudflare R2 entra quando houver
- * conta. Fora de development, sem R2, recusa guardar: na Vercel o disco não é
- * persistente e as imagens perder-se-iam.
+ * técnicos). Atrás de uma interface, como as outras integrações: o adaptador
+ * local (uma pasta fora do git, só em development) e o Cloudflare R2 (API S3),
+ * escolhido quando há as variáveis R2_*. Fora de development, sem R2, recusa
+ * guardar: na Vercel o disco não é persistente e as imagens perder-se-iam.
+ * Os ficheiros servem-se sempre por /media/[...key], qualquer que seja o adaptador.
  */
+import { AwsClient } from "aws4fetch";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/env";
@@ -47,7 +49,7 @@ class LocalStorage implements ObjectStorage {
   async get(key: string) {
     try {
       const body = await readFile(this.file(key));
-      return { body, contentType: CONTENT_TYPES[path.extname(key)] ?? "application/octet-stream" };
+      return { body, contentType: contentTypeOf(key) };
     } catch {
       return null;
     }
@@ -58,10 +60,64 @@ class LocalStorage implements ObjectStorage {
   }
 }
 
+const contentTypeOf = (key: string) =>
+  CONTENT_TYPES[path.extname(key)] ?? "application/octet-stream";
+
+/** Cloudflare R2 pela API S3, com os pedidos assinados pelo aws4fetch. */
+export class R2Storage implements ObjectStorage {
+  private readonly client: AwsClient;
+  private readonly base: string;
+
+  constructor(accountId: string, accessKeyId: string, secretAccessKey: string, bucket: string) {
+    this.client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
+    this.base = `https://${accountId}.r2.cloudflarestorage.com/${encodeURIComponent(bucket)}`;
+  }
+
+  private url(key: string) {
+    if (!KEY_PATTERN.test(key)) throw new Error(`Chave inválida: ${key}`);
+    return `${this.base}/${key}`;
+  }
+
+  async put(key: string, body: Buffer, contentType: string) {
+    const response = await this.client.fetch(this.url(key), {
+      method: "PUT",
+      body: new Uint8Array(body),
+      headers: { "Content-Type": contentType },
+    });
+    if (!response.ok) throw new Error(`R2: falhou guardar ${key} (${response.status})`);
+  }
+
+  async get(key: string) {
+    const response = await this.client.fetch(this.url(key));
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`R2: falhou ler ${key} (${response.status})`);
+    return {
+      body: Buffer.from(await response.arrayBuffer()),
+      contentType: response.headers.get("Content-Type") ?? contentTypeOf(key),
+    };
+  }
+
+  async delete(key: string) {
+    const response = await this.client.fetch(this.url(key), { method: "DELETE" });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`R2: falhou apagar ${key} (${response.status})`);
+    }
+  }
+}
+
 let storage: ObjectStorage | null = null;
 
 export function getStorage(): ObjectStorage {
   if (storage) return storage;
+  if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY && env.R2_BUCKET) {
+    storage = new R2Storage(
+      env.R2_ACCOUNT_ID,
+      env.R2_ACCESS_KEY_ID,
+      env.R2_SECRET_ACCESS_KEY,
+      env.R2_BUCKET,
+    );
+    return storage;
+  }
   if (env.NEXT_PUBLIC_APP_ENV !== "development") {
     throw new Error("Armazenamento não configurado: falta o adaptador R2 e as credenciais");
   }

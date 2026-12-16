@@ -36,6 +36,24 @@ describe("parseServerEnv", () => {
     );
   });
 
+  it("aceita o R2 com as quatro variáveis ou com nenhuma", () => {
+    const r2 = {
+      R2_ACCOUNT_ID: "a",
+      R2_ACCESS_KEY_ID: "b",
+      R2_SECRET_ACCESS_KEY: "c",
+      R2_BUCKET: "d",
+    };
+    expect(parseServerEnv({ ...base, ...r2 }).R2_BUCKET).toBe("d");
+    expect(() => parseServerEnv({ ...base, ...r2, R2_SECRET_ACCESS_KEY: undefined })).toThrow(
+      /R2_\*/,
+    );
+  });
+
+  it("só aceita fake como adaptador do ERP", () => {
+    expect(parseServerEnv({ ...base, ERP_ADAPTER: "fake" }).ERP_ADAPTER).toBe("fake");
+    expect(() => parseServerEnv({ ...base, ERP_ADAPTER: "odoo" })).toThrow(/ERP_ADAPTER/);
+  });
+
   it("exige EMAIL_FROM quando há RESEND_API_KEY", () => {
     expect(() => parseServerEnv({ ...base, RESEND_API_KEY: "re_x" })).toThrow(/EMAIL_FROM/);
   });
