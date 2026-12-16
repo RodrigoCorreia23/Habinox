@@ -17,6 +17,8 @@
 
 ### Retomar aqui (última sessão: 2026-12-16)
 
+- **2026-12-16, ensaio manual da hotte (o Rodrigo a fazer de Bruno):** produto «Hotte de parede inox» (categoria Chaminés) montado só pelo backoffice: chapa inox por m² com fixo, tubo por metro de largura, Serralharia por escalões de m², opções da biblioteca com artigo do ERP (motor, LED) e com preço próprio por escalões (Acabamento, margem 30 %), medidas e uma regra «sem motor → só Sem LED». Os 6 casos de preço (incluindo o limite 0,6 m² entre escalões) e a regra deram o valor esperado. Passo a passo com valores, para dar ao Bruno: **`docs/exemplo-hotte.md`**. Saíram do ensaio: o resumo da linha corrigido, as várias fotografias por produto e a animação do carrinho. Reparo para o Bruno: nomes de opções e valores escrevem-se como o cliente os lê (maiúsculas). Os artigos da hotte (chapa inox, motor, LED) só existem no ERP de teste.
+
 - **2026-12-16, animação ao adicionar ao carrinho (pedido do Rodrigo: «parece que não funcionou»):** depois de o servidor confirmar, a fotografia principal do produto (ou um ponto âmbar) voa do botão até ao «Carrinho» do cabeçalho e o contador salta; com o cabeçalho fora do ecrã aparece uma cópia do carrinho no topo, com o número que o servidor devolve (`AddResult.count`). Movimento reduzido: só o salto. `src/components/shop/fly-to-cart.ts` (Web Animations, sem dependências); o cabeçalho marca `data-cart-target`/`data-cart-count` em `(loja)/layout.tsx`. Visto no browser nos dois casos.
 
 - **2026-12-16, várias fotografias por produto (pedido do Rodrigo no ensaio da hotte):**
