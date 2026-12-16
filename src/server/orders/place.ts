@@ -220,6 +220,11 @@ async function notify(orderId: string) {
     .where(eq(orderItems.orderId, orderId))
     .orderBy(asc(orderItems.position));
   const { email: staff } = await getSetting("orders_notify_email");
-  await sendEmail(orderConfirmationMessage(order, items));
-  await sendEmail(newOrderNoticeMessage(staff, order, items));
+  // Independentes: se o email ao cliente falhar, o aviso à Habinox sai na mesma.
+  const results = await Promise.allSettled([
+    sendEmail(orderConfirmationMessage(order, items)),
+    sendEmail(newOrderNoticeMessage(staff, order, items)),
+  ]);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
 }
