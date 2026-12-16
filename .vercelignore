@@ -1,0 +1,13 @@
+# Nunca enviar para a Vercel: segredos, dados locais, documentação e testes.
+.env*
+!.env.example
+.data
+.next
+node_modules
+docs
+tests
+test-results
+playwright-report
+.agents
+.claude
+*.xlsx
