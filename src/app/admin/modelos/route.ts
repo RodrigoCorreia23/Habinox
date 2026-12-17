@@ -1,12 +1,15 @@
 /**
  * Envio do modelo 3D (GLB) de um produto. Rota e não server action: as server
- * actions estão limitadas a 1 MB por pedido e um GLB tem vários MB.
+ * actions estão limitadas a 1 MB por pedido e um GLB tem vários MB. Com o R2, o
+ * browser envia o ficheiro direto para lá (/admin/envios) e aqui chega só a chave
+ * (`upload`); sem R2 chega o ficheiro (`file`).
  */
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { log } from "@/lib/log";
 import { getSession } from "@/server/auth/session";
 import { removeProductModel, setProductModel } from "@/server/catalog/models";
+import { takeStagedFile } from "@/server/storage/staged";
 
 const fieldsSchema = z.object({ id: z.uuid(), action: z.enum(["save", "remove"]) });
 
@@ -27,7 +30,9 @@ export async function POST(request: Request) {
   const { id, action } = parsed.data;
 
   try {
-    const file = form.get("file");
+    const upload = form.get("upload");
+    const file =
+      typeof upload === "string" ? await takeStagedFile(upload, "model") : form.get("file");
     const result =
       action === "remove"
         ? await removeProductModel(id)

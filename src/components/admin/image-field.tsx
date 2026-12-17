@@ -22,6 +22,7 @@ import {
   MAX_IMAGE_BYTES,
   objectPosition,
 } from "@/lib/images";
+import { attachUpload } from "@/components/admin/upload";
 
 /** Legenda de cada recorte, na linguagem de quem vê a loja. */
 function cropCaption(label: string) {
@@ -122,7 +123,13 @@ export function ImageField({
     form.set("action", action);
     form.set("focusX", String(focus.x));
     form.set("focusY", String(focus.y));
-    if (action === "save" && file) form.set("file", file);
+    if (action === "save" && file) {
+      const attached = await attachUpload(form, file, "image");
+      if (!attached.ok) {
+        setPending(false);
+        return setError(attached.message);
+      }
+    }
     const response = await fetch("/admin/imagens", { method: "POST", body: form }).catch(
       () => null,
     );

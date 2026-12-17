@@ -43,6 +43,30 @@ describe("R2Storage", () => {
     expect(await storage.get("modelos/m.glb")).toBeNull();
   });
 
+  it("tamanho por HEAD, sem ler o ficheiro; 404 dá null", async () => {
+    const fetchMock = mockFetch(
+      new Response(null, { status: 200, headers: { "Content-Length": "7340032" } }),
+    );
+    expect(await storage.size("envios/a.glb")).toBe(7340032);
+    expect(sent(fetchMock).method).toBe("HEAD");
+    mockFetch(new Response(null, { status: 404 }));
+    expect(await storage.size("envios/a.glb")).toBeNull();
+  });
+
+  it("endereço de envio com o tipo e o tamanho na assinatura", async () => {
+    const url = new URL(await storage.presignPut("envios/a.glb", "model/gltf-binary", 1234, 900));
+    expect(`${url.origin}${url.pathname}`).toBe(`${BASE}/envios/a.glb`);
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("900");
+    expect(url.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;content-type;host");
+    expect(url.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("endereço de leitura temporário", async () => {
+    const url = new URL(await storage.presignGet("modelos/m.glb", 3600));
+    expect(url.pathname).toBe("/habinox-demo/modelos/m.glb");
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("3600");
+  });
+
   it("apagar um ficheiro que já não existe não é erro", async () => {
     const fetchMock = mockFetch(new Response(null, { status: 404 }));
     await storage.delete("produtos/a.webp");

@@ -27,6 +27,7 @@ import {
   objectPosition,
 } from "@/lib/images";
 import { MAX_PRODUCT_PHOTOS, photoLimitProblem } from "@/lib/product-photos";
+import { attachUpload } from "@/components/admin/upload";
 
 export interface PhotoItem {
   id: string;
@@ -88,7 +89,11 @@ export function ProductPhotosField({
       form.set("slot", "product");
       form.set("id", productId);
       form.set("action", "add");
-      form.set("file", file);
+      const attached = await attachUpload(form, file, "image");
+      if (!attached.ok) {
+        problems.push(`${file.name}: ${attached.message}`);
+        continue;
+      }
       const response = await fetch("/admin/imagens", { method: "POST", body: form }).catch(
         () => null,
       );

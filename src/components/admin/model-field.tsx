@@ -12,6 +12,7 @@ import { Box } from "lucide-react";
 import { ConfirmButton } from "@/components/admin/confirm-button";
 import { ModelPartsTable } from "@/components/admin/model-parts";
 import { Notice } from "@/components/admin/notice";
+import { attachUpload } from "@/components/admin/upload";
 import { useToast } from "@/components/admin/toaster";
 import { Button } from "@/components/ui/button";
 import type { ModelInfo, PaintChoices } from "@/lib/glb-parts";
@@ -49,7 +50,14 @@ export function ModelField({
     const form = new FormData();
     form.set("id", productId);
     form.set("action", action);
-    if (file) form.set("file", file);
+    if (file) {
+      const attached = await attachUpload(form, file, "model");
+      if (!attached.ok) {
+        setBusy(false);
+        if (input.current) input.current.value = "";
+        return setError(attached.message);
+      }
+    }
     const response = await fetch("/admin/modelos", { method: "POST", body: form }).catch(
       () => null,
     );

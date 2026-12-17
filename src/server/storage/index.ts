@@ -5,9 +5,14 @@
  * escolhido quando há as variáveis R2_*. Fora de development, sem R2, recusa
  * guardar: na Vercel o disco não é persistente e as imagens perder-se-iam.
  * Os ficheiros servem-se sempre por /media/[...key], qualquer que seja o adaptador.
+ *
+ * Só o R2 sabe dar endereços assinados (`presignPut`/`presignGet`): os envios grandes
+ * vão do browser direto para lá e os modelos 3D servem-se de lá, porque na Vercel uma
+ * função só recebe e devolve até 4,5 MB. O bucket precisa de uma regra CORS para o
+ * domínio da loja (PUT e GET; ver docs/estado.md).
  */
 import { AwsClient } from "aws4fetch";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "@/env";
 
@@ -20,6 +25,12 @@ export interface ObjectStorage {
   put(key: string, body: Buffer, contentType: string): Promise<void>;
   get(key: string): Promise<StoredObject | null>;
   delete(key: string): Promise<void>;
+  /** Tamanho em bytes, ou null se não existir (sem ler o ficheiro). */
+  size(key: string): Promise<number | null>;
+  /** Endereço para o browser enviar o ficheiro (com o tipo e o tamanho assinados). */
+  presignPut?(key: string, contentType: string, size: number, seconds: number): Promise<string>;
+  /** Endereço temporário para o browser ler o ficheiro. */
+  presignGet?(key: string, seconds: number): Promise<string>;
 }
 
 /** Chaves só com letras, números, - _ . e /, sem ".." (nunca sai da pasta). */
@@ -57,6 +68,14 @@ class LocalStorage implements ObjectStorage {
 
   async delete(key: string) {
     await rm(this.file(key), { force: true });
+  }
+
+  async size(key: string) {
+    try {
+      return (await stat(this.file(key))).size;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -102,6 +121,30 @@ export class R2Storage implements ObjectStorage {
     if (!response.ok && response.status !== 404) {
       throw new Error(`R2: falhou apagar ${key} (${response.status})`);
     }
+  }
+
+  async size(key: string) {
+    const response = await this.client.fetch(this.url(key), { method: "HEAD" });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`R2: falhou ver ${key} (${response.status})`);
+    return Number(response.headers.get("Content-Length") ?? "0");
+  }
+
+  // O tamanho e o tipo entram na assinatura: o R2 recusa (403) outro ficheiro.
+  async presignPut(key: string, contentType: string, size: number, seconds: number) {
+    const signed = await this.client.sign(`${this.url(key)}?X-Amz-Expires=${seconds}`, {
+      method: "PUT",
+      headers: { "Content-Type": contentType, "Content-Length": String(size) },
+      aws: { signQuery: true, allHeaders: true },
+    });
+    return signed.url;
+  }
+
+  async presignGet(key: string, seconds: number) {
+    const signed = await this.client.sign(`${this.url(key)}?X-Amz-Expires=${seconds}`, {
+      aws: { signQuery: true },
+    });
+    return signed.url;
   }
 }
 

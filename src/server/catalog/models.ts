@@ -22,10 +22,8 @@ import {
   paintsByDefault,
 } from "@/lib/glb-parts";
 import { log } from "@/lib/log";
+import { MAX_MODEL_BYTES } from "@/lib/uploads";
 import { getStorage, keyFromUrl, mediaUrl } from "@/server/storage";
-
-/** Um portão exportado com detalhe fica abaixo disto; acima pesa demais para a loja. */
-export const MAX_MODEL_BYTES = 40 * 1024 * 1024;
 
 export type ModelResult =
   { ok: true; url: string | null; info: ModelInfo | null } | { ok: false; message: string };
