@@ -14,7 +14,7 @@ import { ModelPartsTable } from "@/components/admin/model-parts";
 import { Notice } from "@/components/admin/notice";
 import { useToast } from "@/components/admin/toaster";
 import { Button } from "@/components/ui/button";
-import type { ModelInfo } from "@/lib/glb-parts";
+import type { ModelInfo, PaintChoices } from "@/lib/glb-parts";
 
 type Result =
   { ok: true; url: string | null; info: ModelInfo | null } | { ok: false; message: string };
@@ -23,11 +23,14 @@ export function ModelField({
   productId,
   initialUrl,
   initialInfo,
+  initialPaint,
 }: {
   productId: string;
   initialUrl: string | null;
   /** Avisos e peças do modelo guardado (null = sem modelo). */
   initialInfo: ModelInfo | null;
+  /** Coluna «Leva a cor»: o que o Bruno mudou face à regra. */
+  initialPaint: PaintChoices | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -36,6 +39,8 @@ export function ModelField({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<ModelInfo | null>(initialInfo);
+  // Um modelo novo começa sem escolhas (o servidor limpa-as).
+  const [paint, setPaint] = useState<PaintChoices | null>(initialPaint);
   const warnings = info?.warnings ?? [];
 
   async function send(action: "save" | "remove", file?: File) {
@@ -54,6 +59,7 @@ export function ModelField({
     if (!result) return setError("Não foi possível enviar. Verifique a ligação e tente de novo.");
     if (!result.ok) return setError(result.message);
     setInfo(result.info);
+    setPaint(null);
     toast({
       tone: "ok",
       message: action === "remove" ? "Modelo 3D removido." : "Modelo 3D guardado.",
@@ -125,7 +131,14 @@ export function ModelField({
           </ul>
         </Notice>
       )}
-      {initialUrl && info?.parts && <ModelPartsTable model={info.parts} />}
+      {initialUrl && info?.parts && (
+        <ModelPartsTable
+          productId={productId}
+          model={info.parts}
+          choices={paint}
+          onChoices={setPaint}
+        />
+      )}
     </div>
   );
 }

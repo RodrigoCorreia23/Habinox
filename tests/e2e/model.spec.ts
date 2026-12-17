@@ -74,6 +74,18 @@ test("enviar o modelo 3D de um produto", async ({ page }) => {
   const parts = page.getByRole("table", { name: "Peças do modelo 3D" });
   await expect(parts).toContainText("Tubo Quadrado - 50 × 1.5");
   await expect(parts).toContainText("2 m");
+  // O ficheiro tem «acabamento»: as peças começam sem cor; marcar fica gravado.
+  const paint = page.getByRole("checkbox", {
+    name: "Tubo Quadrado - 50 × 1.5 (perfil) leva a cor",
+  });
+  await expect(paint).not.toBeChecked();
+  await paint.check();
+  await expect(paint).toBeChecked();
+  await expect(paint).not.toHaveAttribute("aria-busy", "true");
+  await page.reload();
+  await expect(
+    page.getByRole("checkbox", { name: "Tubo Quadrado - 50 × 1.5 (perfil) leva a cor" }),
+  ).toBeChecked();
 
   // Na pré-visualização da loja, o botão «3D» ao lado do desenho.
   await page.goto(previewPath);

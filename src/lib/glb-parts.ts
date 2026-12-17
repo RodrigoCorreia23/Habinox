@@ -13,8 +13,13 @@
  * «Peça 1»), fica com o nome do componente. Num ficheiro sem esses nomes, cada nó com
  * geometria é uma peça. Cada peça mede-se no seu próprio referencial: uma barra
  * rodada na diagonal continua a medir o comprimento dela.
+ *
+ * Cor no 3D: o exportador do TopSolid não leva os acabamentos nem os nomes dos
+ * materiais, por isso a cor escolhida pelo cliente vai para as peças: por omissão os
+ * perfis e as chapas, e o Bruno corrige na coluna «Leva a cor» (`paintedNodes`). Se
+ * o ficheiro tiver o material «acabamento», é ele que decide e as peças começam sem cor.
  */
-import { readGlbJson } from "./glb";
+import { GLB_FINISH_MATERIAL, readGlbJson } from "./glb";
 
 export type PartKind = "profile" | "sheet" | "piece" | "small";
 
@@ -31,19 +36,23 @@ export interface ModelPart {
   thickness?: number;
   /** Chapa com todas iguais: os dois lados (m). */
   sheet?: [number, number];
+  /** Nós do glTF onde começa cada peça do grupo (o visualizador pinta-os). */
+  nodes: number[];
 }
 
 export interface ModelParts {
   /** Caixa do conjunto: largura (X), altura (Y) e profundidade (Z), em metros. */
   size: { width: number; height: number; depth: number };
   parts: ModelPart[];
+  /** O ficheiro tem o material «acabamento» (então é ele que leva a cor). */
+  finishMaterial: boolean;
 }
 
 /**
  * O que se guarda do modelo no envio (products.model_info). Subir a versão quando a
  * leitura mudar: os modelos guardados com outra versão leem-se de novo.
  */
-export const MODEL_INFO_VERSION = 1;
+export const MODEL_INFO_VERSION = 2;
 export interface ModelInfo {
   version: number;
   warnings: string[];
@@ -81,6 +90,7 @@ interface GltfDoc {
   nodes?: GltfNode[];
   meshes?: { primitives?: { attributes?: { POSITION?: number } }[] }[];
   accessors?: { min?: number[]; max?: number[] }[];
+  materials?: { name?: string }[];
 }
 
 const IDENTITY: Mat = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -194,8 +204,8 @@ export function modelParts(bytes: Uint8Array): ModelParts | null {
   for (const root of roots) countLeaves(root);
 
   const scene = emptyBox();
-  const found: { name: string; box: Box }[] = [];
-  const open = new Map<number, { name: string; box: Box }>();
+  const found: { name: string; box: Box; node: number }[] = [];
+  const open = new Map<number, { name: string; box: Box; node: number }>();
 
   // `outer` = o componente com nome mais acima que só tem esta peça (dá-lhe o nome).
   const walk = (
@@ -221,7 +231,7 @@ export function modelParts(bytes: Uint8Array): ModelParts | null {
       // Medidas no referencial da peça, com a escala que traz de cima.
       const scale = [0, 4, 8].map((c) => Math.hypot(world[c]!, world[c + 1]!, world[c + 2]!));
       inPart = [scale[0]!, 0, 0, 0, 0, scale[1]!, 0, 0, 0, 0, scale[2]!, 0, 0, 0, 0, 1];
-      open.set(i, { name, box: emptyBox() });
+      open.set(i, { name, box: emptyBox(), node: i });
     }
     if (node.mesh !== undefined) {
       for (const primitive of meshes[node.mesh]?.primitives ?? []) {
@@ -238,7 +248,7 @@ export function modelParts(bytes: Uint8Array): ModelParts | null {
   for (const root of roots) walk(root, IDENTITY, null, IDENTITY, null, 0);
 
   const groups = new Map<string, ModelPart & { sheets: Set<string> }>();
-  for (const { name, box } of found) {
+  for (const { name, box, node } of found) {
     if (isEmpty(box)) continue;
     const { kind, size, dims } = classify(box);
     const key = `${kind}|${name}`;
@@ -249,9 +259,11 @@ export function modelParts(bytes: Uint8Array): ModelParts | null {
       min: Infinity,
       max: 0,
       total: 0,
+      nodes: [],
       sheets: new Set<string>(),
     };
     group.count++;
+    group.nodes.push(node);
     group.total += size;
     group.min = Math.min(group.min, size);
     group.max = Math.max(group.max, size);
@@ -289,5 +301,33 @@ export function modelParts(bytes: Uint8Array): ModelParts | null {
         height: round(scene.max[1] - scene.min[1]),
         depth: round(scene.max[2] - scene.min[2]),
       };
-  return { size, parts };
+  const finishMaterial = (json.materials ?? []).some((m) => m?.name === GLB_FINISH_MATERIAL);
+  return { size, parts, finishMaterial };
+}
+
+/** Chave de um grupo de peças (a mesma «Parte» pode ser chapa e peça pequena). */
+export const partKey = (part: Pick<ModelPart, "kind" | "name">) => `${part.kind}|${part.name}`;
+
+/** Escolhas do Bruno na coluna «Leva a cor», por grupo (products.model_paint). */
+export type PaintChoices = Record<string, boolean>;
+
+/** Leva a cor sem o Bruno escolher: perfis e chapas, se o ficheiro não tiver «acabamento». */
+export function paintsByDefault(part: Pick<ModelPart, "kind">, finishMaterial: boolean): boolean {
+  return !finishMaterial && (part.kind === "profile" || part.kind === "sheet");
+}
+
+export function partPainted(
+  part: Pick<ModelPart, "kind" | "name">,
+  model: Pick<ModelParts, "finishMaterial">,
+  choices: PaintChoices | null,
+): boolean {
+  return choices?.[partKey(part)] ?? paintsByDefault(part, model.finishMaterial);
+}
+
+/** Nós do glTF que levam a cor escolhida pelo cliente. */
+export function paintedNodes(model: ModelParts, choices: PaintChoices | null): number[] {
+  return model.parts
+    .filter((part) => partPainted(part, model, choices))
+    .flatMap((part) => part.nodes)
+    .sort((a, b) => a - b);
 }

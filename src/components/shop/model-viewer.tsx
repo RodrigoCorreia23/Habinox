@@ -4,8 +4,11 @@
  * Vista 3D do produto (GLB do TopSolid). Carregada só quando o cliente abre o
  * separador «3D» (next/dynamic no configurador), para o three não pesar na página.
  *
- * No beta muda só a cor: as peças com o material «acabamento» levam a cor escolhida
- * (`viewerColor`); sem cor (ex.: inox, que esconde a cor), aspeto metálico neutro.
+ * No beta muda só a cor. Levam a cor escolhida (`viewerColor`) as peças marcadas na
+ * coluna «Leva a cor» do backoffice (`paint`: índices dos nós do glTF, porque o
+ * three muda os nomes) e as que tiverem o material «acabamento». Pinta-se por peça e
+ * não por material: o TopSolid partilha o mesmo material entre a chapa e a fechadura.
+ * Sem cor (ex.: inox, que esconde a cor), aspeto metálico neutro.
  * As medidas não mexem no modelo (3D por medida é da fase 8).
  * Meshopt descomprime no browser sem pedidos a terceiros; Draco fica desligado
  * (o envio recusa-o), porque o descodificador do drei vem de um CDN externo.
@@ -42,7 +45,11 @@ function finishFor(material: Material, hex: string | null): Material {
   const finish =
     material instanceof MeshStandardMaterial
       ? material.clone()
-      : new MeshStandardMaterial({ name: material.name });
+      : new MeshStandardMaterial({ name: material.name, side: material.side });
+  // O TopSolid exporta algumas peças invisíveis (alpha 0): pintadas ficam opacas.
+  finish.transparent = false;
+  finish.opacity = 1;
+  finish.map = null;
   if (hex) {
     finish.color = new Color(hex);
     finish.metalness = PAINTED.metalness;
@@ -55,28 +62,59 @@ function finishFor(material: Material, hex: string | null): Material {
   return finish;
 }
 
-function Model({ url, color }: { url: string; color: string | null }) {
-  const { scene } = useGLTF(url, false, true);
-  // Uma cópia por vista: o modelo em cache não é alterado.
-  const model = useMemo(() => scene.clone(true), [scene]);
+/** Algum nó acima (ou o próprio) está na lista dos que levam a cor? */
+function inPaintedPart(object: Object3D, paint: Set<number>): boolean {
+  for (let node: Object3D | null = object; node; node = node.parent)
+    if (typeof node.userData.gltfNode === "number" && paint.has(node.userData.gltfNode))
+      return true;
+  return false;
+}
+
+function Model({
+  url,
+  paint,
+  color,
+}: {
+  url: string;
+  paint: number[] | null;
+  color: string | null;
+}) {
+  const { scene, parser } = useGLTF(url, false, true);
+  // Uma cópia por vista: o modelo em cache não é alterado. O índice do nó vai no
+  // userData, que a cópia leva (o mapa do loader não).
+  const model = useMemo(() => {
+    scene.traverse((object: Object3D) => {
+      const node = parser.associations.get(object)?.nodes;
+      if (node !== undefined) object.userData.gltfNode = node;
+    });
+    return scene.clone(true);
+  }, [scene, parser]);
+  const paintKey = paint?.join(",") ?? "";
   useEffect(() => {
+    const painted = new Set(paintKey ? paintKey.split(",").map(Number) : []);
     const created: Material[] = [];
+    // Um acabamento por material do ficheiro, partilhado pelas peças pintadas.
+    const finishes = new Map<Material, Material>();
     model.traverse((object: Object3D) => {
       if (!(object instanceof Mesh)) return;
+      // Os materiais do ficheiro guardam-se na primeira vez, para trocar de cor.
+      const original = (object.userData.original ?? object.material) as Material | Material[];
+      object.userData.original = original;
+      const whole = inPaintedPart(object, painted);
       const swap = (material: Material) => {
-        if (material.name !== GLB_FINISH_MATERIAL && !material.userData.finishOf) return material;
-        const original = (material.userData.finishOf as Material | undefined) ?? material;
-        const finish = finishFor(original, color);
-        finish.userData.finishOf = original;
-        created.push(finish);
+        if (!whole && material.name !== GLB_FINISH_MATERIAL) return material;
+        let finish = finishes.get(material);
+        if (!finish) {
+          finish = finishFor(material, color);
+          finishes.set(material, finish);
+          created.push(finish);
+        }
         return finish;
       };
-      object.material = Array.isArray(object.material)
-        ? object.material.map(swap)
-        : swap(object.material);
+      object.material = Array.isArray(original) ? original.map(swap) : swap(original);
     });
     return () => created.forEach((material) => material.dispose());
-  }, [model, color]);
+  }, [model, color, paintKey]);
   // Assente no chão (y = 0) e centrado em x/z; a câmara enquadra-o a 3/4, um pouco de cima.
   const { box, size } = useMemo(() => {
     const bounds = new Box3().setFromObject(model);
@@ -148,10 +186,13 @@ class ViewerBoundary extends Component<{ fallback: ReactNode; children: ReactNod
 
 export default function ModelViewer({
   url,
+  paint,
   color,
   label,
 }: {
   url: string;
+  /** Índices dos nós que levam a cor (null = só o material «acabamento»). */
+  paint: number[] | null;
   color: string | null;
   label: string;
 }) {
@@ -207,7 +248,7 @@ export default function ModelViewer({
             />
           </Environment>
           <Suspense fallback={null}>
-            <Model url={url} color={color} />
+            <Model url={url} paint={paint} color={color} />
           </Suspense>
           <OrbitControls
             makeDefault

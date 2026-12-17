@@ -24,6 +24,7 @@ export async function ProductView({
     name: string;
     description: string | null;
     modelUrl: string | null;
+    modelPaint: number[] | null;
     photos: string[];
   };
   category: { slug: string; name: string };
@@ -65,6 +66,7 @@ export async function ProductView({
           locale={locale}
           data={configurator}
           modelUrl={product.modelUrl}
+          modelPaint={product.modelPaint}
           photos={product.photos}
           productName={product.name}
           validityDays={validityDays}

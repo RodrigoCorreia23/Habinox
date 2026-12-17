@@ -361,6 +361,7 @@ export async function WizardView({
             productId={product.id}
             initialUrl={product.modelGlbUrl}
             initialInfo={modelInfo}
+            initialPaint={product.modelPaint}
           />
         </Panel>
         <Panel className="lg:col-span-2">

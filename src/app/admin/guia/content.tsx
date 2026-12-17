@@ -370,15 +370,18 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
             «Sim» para portões, guardas e tudo o que se faz por medida. O preço por m² conta a
             largura × a altura. «Não» para produtos de tamanho fixo (ex.: uma caixa de correio). Se
             tiver o ficheiro 3D do TopSolid (GLB), use <B>Enviar modelo 3D</B>: na loja aparece o
-            botão «3D» ao lado do desenho, com a cor que o cliente escolher nas peças do material
-            «acabamento». O tamanho do modelo não muda com as medidas. Por baixo aparecem as{" "}
-            <B>Peças do modelo</B>: os perfis (tubos e barras, com o comprimento de cada um), as
-            chapas (com a área e a espessura) e as peças, tal como estão no desenho e no tamanho em
-            que foi feito. Use-a como lista para escrever os materiais no passo 2 e para conferir o
-            preço de exemplo nesse tamanho. Em <B>Fotografias</B>, use{" "}
-            <B>Acrescentar fotografias</B> (até 12): a <B>Principal</B> aparece na grelha da loja
-            (clique nela para marcar o ponto que nunca é cortado) e todas aparecem na página do
-            produto, pela ordem que escolher com as setas ou <B>Passar a principal</B>.
+            botão «3D» ao lado do desenho. O tamanho do modelo não muda com as medidas. Por baixo
+            aparecem as <B>Peças do modelo</B>: os perfis (tubos e barras, com o comprimento de cada
+            um), as chapas (com a área e a espessura) e as peças, tal como estão no desenho e no
+            tamanho em que foi feito. Use-a como lista para escrever os materiais no passo 2 e para
+            conferir o preço de exemplo nesse tamanho. Na coluna <B>Leva a cor</B> marque as peças
+            que levam a cor que o cliente escolhe no 3D: de início vêm marcados os perfis e as
+            chapas; tire o visto às de inox ou galvanizadas e ponha-o nas pequenas que forem
+            pintadas. Muda logo na loja. Ao trocar o modelo, as marcas voltam ao início. Em{" "}
+            <B>Fotografias</B>, use <B>Acrescentar fotografias</B> (até 12): a <B>Principal</B>{" "}
+            aparece na grelha da loja (clique nela para marcar o ponto que nunca é cortado) e todas
+            aparecem na página do produto, pela ordem que escolher com as setas ou{" "}
+            <B>Passar a principal</B>.
           </>
         ),
       },

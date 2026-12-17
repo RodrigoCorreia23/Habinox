@@ -18,6 +18,7 @@ import {
   type Rule,
 } from "@/lib/options";
 import { calculatePrice, type PricingResult } from "@/lib/pricing";
+import { modelPaintNodes } from "@/server/catalog/models";
 import { listProductPhotos } from "@/server/catalog/product-photos";
 import { loadPricingModel, type PricingModel } from "@/server/catalog/formula";
 import { listVersionOptions } from "@/server/catalog/products";
@@ -215,6 +216,7 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
       description: row.product.description ? localize(row.product.description, locale) : null,
       imageUrl: row.product.imageUrl,
       modelUrl: row.product.modelGlbUrl,
+      modelPaint: modelPaintNodes(row.product),
       photos,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
@@ -247,6 +249,8 @@ export interface PreviewProduct {
     name: string;
     description: string | null;
     modelUrl: string | null;
+    /** Nós do modelo que levam a cor (null = só o material «acabamento»). */
+    modelPaint: number[] | null;
     photos: string[];
   };
   category: { slug: string; name: string };
@@ -291,6 +295,7 @@ export async function getPreviewProduct(
       name: localize(row.product.name, locale),
       description: row.product.description ? localize(row.product.description, locale) : null,
       modelUrl: row.product.modelGlbUrl,
+      modelPaint: modelPaintNodes(row.product),
       photos,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },

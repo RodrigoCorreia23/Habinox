@@ -1,11 +1,23 @@
+"use client";
+
 /**
  * Peças do modelo 3D (passo 1 do produto): o que o ficheiro do TopSolid tem, quantas
  * e quanto medem, no tamanho em que foi desenhado. Lista de partida para escrever os
- * materiais no passo 2; não mexe em preços.
+ * materiais no passo 2; não mexe em preços. A coluna «Leva a cor» diz que peças
+ * pintam com a cor escolhida pelo cliente no 3D (por omissão, perfis e chapas).
  */
+import { useState } from "react";
+import { setModelPartPaintAction } from "@/app/admin/produtos/model-actions";
 import { DataTable } from "@/components/admin/data-table";
 import { Measure, Missing } from "@/components/admin/format";
-import type { ModelPart, ModelParts } from "@/lib/glb-parts";
+import { useToast } from "@/components/admin/toaster";
+import {
+  type ModelPart,
+  type ModelParts,
+  type PaintChoices,
+  partKey,
+  partPainted,
+} from "@/lib/glb-parts";
 
 const KIND: Record<ModelPart["kind"], string> = {
   profile: "Perfil",
@@ -40,8 +52,65 @@ function Each({ part }: { part: ModelPart }) {
   return <Missing />;
 }
 
-export function ModelPartsTable({ model }: { model: ModelParts }) {
+function PaintBox({
+  part,
+  checked,
+  busy,
+  onChange,
+}: {
+  part: ModelPart;
+  checked: boolean;
+  busy: boolean;
+  onChange: (painted: boolean) => void;
+}) {
+  return (
+    <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        aria-busy={busy}
+        onChange={(event) => !busy && onChange(event.target.checked)}
+        className="size-4"
+        aria-label={`${part.name} (${KIND[part.kind].toLowerCase()}) leva a cor`}
+      />
+      <span className="md:hidden">Leva a cor</span>
+    </label>
+  );
+}
+
+export function ModelPartsTable({
+  productId,
+  model,
+  choices,
+  onChoices,
+}: {
+  productId: string;
+  model: ModelParts;
+  choices: PaintChoices | null;
+  onChoices: (choices: PaintChoices) => void;
+}) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState<string | null>(null);
   const { width, height } = model.size;
+
+  async function change(part: ModelPart, painted: boolean) {
+    const key = partKey(part);
+    const before = choices;
+    // Muda logo; volta atrás se não se gravar.
+    onChoices({ ...choices, [key]: painted });
+    setBusy(key);
+    const result = await setModelPartPaintAction(productId, key, painted).catch(() => null);
+    setBusy(null);
+    if (!result?.ok) {
+      onChoices(before ?? {});
+      return toast({
+        tone: "danger",
+        message: result?.message ?? "Não foi possível guardar. Tente de novo.",
+      });
+    }
+    onChoices(result.choices);
+  }
+
   return (
     <section aria-labelledby="pecas-do-modelo" className="grid gap-3">
       <div className="grid gap-1">
@@ -54,11 +123,16 @@ export function ModelPartsTable({ model }: { model: ModelParts }) {
           escrever os materiais no passo 2; os preços vêm do ERP. As peças pequenas (patilhas, abas,
           parafusos) costumam ir nos consumíveis.
         </p>
+        <p className="text-steel text-[13px]">
+          {model.finishMaterial
+            ? "No 3D, a cor que o cliente escolhe vai para as peças com o material «acabamento» e para as que marcar em «Leva a cor»."
+            : "No 3D, a cor que o cliente escolhe vai para as peças marcadas em «Leva a cor» (de início, os perfis e as chapas). Tire o visto às que não são pintadas, como as de inox. Muda logo na loja."}
+        </p>
       </div>
       <DataTable
         caption="Peças do modelo 3D"
         rows={model.parts}
-        rowKey={(part) => `${part.kind}|${part.name}`}
+        rowKey={partKey}
         empty={<p className="text-steel text-sm">O ficheiro não tem peças com medidas.</p>}
         columns={[
           {
@@ -117,6 +191,19 @@ export function ModelPartsTable({ model }: { model: ModelParts }) {
               ) : (
                 <Missing />
               ),
+          },
+          {
+            key: "paint",
+            header: "Leva a cor",
+            mobile: "meta",
+            cell: (part) => (
+              <PaintBox
+                part={part}
+                checked={partPainted(part, model, choices)}
+                busy={busy === partKey(part)}
+                onChange={(painted) => void change(part, painted)}
+              />
+            ),
           },
         ]}
       />

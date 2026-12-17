@@ -85,6 +85,7 @@ export function Configurator({
   canAddToCart = true,
   refreshKey,
   modelUrl = null,
+  modelPaint = null,
   photos = [],
   productName = "",
 }: {
@@ -104,6 +105,8 @@ export function Configurator({
   refreshKey?: string | number;
   /** GLB do produto (null = sem vista 3D). */
   modelUrl?: string | null;
+  /** Nós do modelo que levam a cor (null = só o material «acabamento»). */
+  modelPaint?: number[] | null;
   /** Fotografias do produto, pela ordem da galeria. */
   photos?: string[];
   /** Nome do produto, para o texto alternativo das fotografias. */
@@ -261,7 +264,7 @@ export function Configurator({
           {shown === "photos" ? (
             <PhotoGallery photos={photos} name={productName} />
           ) : shown === "3d" && modelUrl ? (
-            <ModelViewer url={modelUrl} color={color} label={t("viewer")} />
+            <ModelViewer url={modelUrl} paint={modelPaint} color={color} label={t("viewer")} />
           ) : (
             <Drawing
               width={width}

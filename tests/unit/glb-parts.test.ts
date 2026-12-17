@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { modelParts } from "@/lib/glb-parts";
+import { type ModelPart, modelParts, paintedNodes } from "@/lib/glb-parts";
+
+/** As medidas sem os nós (vistos à parte). */
+const measures = (parts: ModelPart[]) => parts.map(({ nodes: _nodes, ...part }) => part);
 
 /** GLB mínimo: cabeçalho + bloco JSON (alinhado a 4 bytes com espaços). */
 function glb(json: unknown) {
@@ -31,8 +34,14 @@ type Node = {
  * Monta um documento: cada caixa [x, y, z] (metros, centrada na origem) é uma malha;
  * os nós referem-se às malhas pelo índice da caixa.
  */
-function model(nodes: Node[], boxes: [number, number, number][], roots = [0]) {
+function model(
+  nodes: Node[],
+  boxes: [number, number, number][],
+  roots = [0],
+  materials: { name?: string }[] = [],
+) {
   return glb({
+    materials,
     asset: { version: "2.0" },
     scene: 0,
     scenes: [{ nodes: roots }],
@@ -48,7 +57,7 @@ function model(nodes: Node[], boxes: [number, number, number][], roots = [0]) {
 const at = (x: number, y = 0, z = 0) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
 /** Portão pequeno como o do TopSolid: montagem com peças, cada peça com uma «Forma». */
-function gate() {
+function gate(materials: { name?: string }[] = []) {
   const nodes: Node[] = [{ name: "Montagem", children: [] }];
   const boxes: [number, number, number][] = [
     [0.05, 1.4, 0.05], // 0 montante de tubo 50
@@ -73,13 +82,13 @@ function gate() {
   const body = nodes.push({ name: "Peça 1 <172>", children: [] }) - 1;
   nodes[body]!.children!.push(nodes.push({ name: "Forma 4", mesh: 4 }) - 1);
   nodes[0]!.children!.push(nodes.push({ name: "485ER-726x35 <364>", children: [body] }) - 1);
-  return model(nodes, boxes);
+  return model(nodes, boxes, [0], materials);
 }
 
 describe("modelParts", () => {
   it("lista perfis, chapas e peças, agrupados pelo nome do TopSolid", () => {
     const result = modelParts(gate())!;
-    expect(result.parts).toEqual([
+    expect(measures(result.parts)).toEqual([
       {
         name: "Tubo Quadrado - 30 × 1.5",
         kind: "profile",
@@ -132,7 +141,7 @@ describe("modelParts", () => {
       ],
       [[0.03, 1, 0.03]],
     );
-    expect(modelParts(doc)!.parts).toEqual([
+    expect(measures(modelParts(doc)!.parts)).toEqual([
       { name: "Tubo Quadrado - 30 × 1.5", kind: "profile", count: 2, min: 1, max: 1, total: 2 },
     ]);
   });
@@ -197,7 +206,7 @@ describe("modelParts", () => {
       [{ name: "raiz", children: [1, 2] }, { name: "travessa", mesh: 0 }, { mesh: 0 }],
       [[2, 0.05, 0.05]],
     );
-    expect(modelParts(doc)!.parts).toEqual([
+    expect(measures(modelParts(doc)!.parts)).toEqual([
       { name: "Peça sem nome", kind: "profile", count: 1, min: 2, max: 2, total: 2 },
       { name: "travessa", kind: "profile", count: 1, min: 2, max: 2, total: 2 },
     ]);
@@ -205,5 +214,48 @@ describe("modelParts", () => {
 
   it("devolve null quando o ficheiro não é um GLB", () => {
     expect(modelParts(new TextEncoder().encode("isto não é um GLB nenhum"))).toBeNull();
+  });
+});
+
+describe("peças que levam a cor", () => {
+  // Nós do portão de teste: cada peça é o nó a seguir à sua «Forma».
+  const tubes50 = [2, 4];
+  const bars = Array.from({ length: 12 }, (_, i) => 6 + 2 * i);
+  const sheet = 30;
+  const lock = 35; // «Peça 1 <172>», dentro da fechadura
+
+  it("cada grupo guarda os nós onde começam as suas peças", () => {
+    const parts = modelParts(gate())!.parts;
+    const nodes = Object.fromEntries(
+      parts.map((part) => [`${part.kind}|${part.name}`, part.nodes]),
+    );
+    expect(nodes).toEqual({
+      "profile|Tubo Quadrado - 50 × 1.5": tubes50,
+      "profile|Tubo Quadrado - 30 × 1.5": bars,
+      "sheet|Parte": [sheet],
+      "piece|485ER-726x35": [lock],
+      "small|Parte": [32, 34],
+    });
+  });
+
+  it("por omissão, os perfis e as chapas", () => {
+    const model = modelParts(gate())!;
+    expect(model.finishMaterial).toBe(false);
+    expect(paintedNodes(model, null)).toEqual([...tubes50, ...bars, sheet].sort((a, b) => a - b));
+  });
+
+  it("as escolhas do Bruno ganham à regra", () => {
+    const model = modelParts(gate())!;
+    const nodes = paintedNodes(model, { "sheet|Parte": false, "piece|485ER-726x35": true });
+    expect(nodes).not.toContain(sheet);
+    expect(nodes).toContain(lock);
+    expect(nodes).not.toContain(32); // a «Parte» pequena é outro grupo
+  });
+
+  it("com o material «acabamento», as peças começam sem cor", () => {
+    const model = modelParts(gate([{ name: "acabamento" }]))!;
+    expect(model.finishMaterial).toBe(true);
+    expect(paintedNodes(model, null)).toEqual([]);
+    expect(paintedNodes(model, { "profile|Tubo Quadrado - 50 × 1.5": true })).toEqual(tubes50);
   });
 });

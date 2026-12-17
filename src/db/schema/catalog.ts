@@ -26,7 +26,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Focus } from "@/lib/images";
-import type { ModelInfo } from "@/lib/glb-parts";
+import type { ModelInfo, PaintChoices } from "@/lib/glb-parts";
 import type { LocalizedText } from "@/lib/localized";
 import type { Condition, RuleEffect } from "@/lib/options";
 import type { BuilderSpec } from "@/lib/pricing/builder";
@@ -177,6 +177,12 @@ export const products = pgTable(
      * ler o ficheiro (até 40 MB) a cada visita. Null = por ler (modelos antigos).
      */
     modelInfo: jsonb().$type<ModelInfo>(),
+    /**
+     * Coluna «Leva a cor» das peças do modelo: só o que o Bruno mudou face à regra
+     * (perfis e chapas levam a cor), por grupo («profile|Tubo…»). Limpa-se ao trocar
+     * de modelo.
+     */
+    modelPaint: jsonb().$type<PaintChoices>(),
     /** A versão que a loja mostra; null = ainda não publicado. */
     publishedVersionId: uuid().references((): AnyPgColumn => productVersions.id),
     archivedAt: archivedAt(),
