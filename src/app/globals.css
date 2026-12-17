@@ -346,27 +346,35 @@ html:active-view-transition-type(product-open) .vt-product-enter {
   animation: 700ms cubic-bezier(0.16, 1, 0.3, 1) 1300ms both vt-rise-in;
 }
 /* Logo no clique, antes de a página do produto chegar: a fotografia levanta-se do
-   cartão e flutua; se a espera passar de um instante, desfoca-se devagar. O resto da
-   página escurece. Ver product-card.tsx. */
-html[data-product-opening] [data-shop-content] {
-  opacity: 0.3;
-}
-[data-shop-content] {
-  transition: opacity 500ms ease-out;
-}
-html:not([data-product-opening]) .product-lift {
+   cartão e flutua; se a espera passar de um instante, desfoca-se devagar. Um véu
+   escurece a página. Só transform e opacity no movimento (corre fora do fio
+   principal); o desfoque fica noutra camada. Ver product-card.tsx. */
+html:not([data-product-opening]) .product-lift,
+html:not([data-product-opening]) .product-veil {
   display: none;
 }
+.product-veil {
+  background: var(--color-night);
+  animation: product-veil 500ms ease-out both;
+}
+@keyframes product-veil {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
 .product-lift {
-  overflow: clip;
+  will-change: transform;
   animation:
-    product-lift 700ms cubic-bezier(0.16, 1, 0.3, 1) both,
-    product-float 1800ms ease-in-out 700ms infinite alternate;
+    product-lift 800ms cubic-bezier(0.33, 1, 0.68, 1) both,
+    product-float 1800ms ease-in-out 800ms infinite alternate;
+}
+.product-lift-photo {
+  animation: product-blur 1200ms ease-in-out 900ms infinite alternate both;
 }
 @keyframes product-lift {
-  from {
-    transform: scale(1.04);
-  }
   to {
     transform: translateY(-14px) scale(1.08);
   }
@@ -374,10 +382,16 @@ html:not([data-product-opening]) .product-lift {
 @keyframes product-float {
   from {
     transform: translateY(-14px) scale(1.08);
-    filter: blur(0);
   }
   to {
     transform: translateY(-26px) scale(1.1);
+  }
+}
+@keyframes product-blur {
+  from {
+    filter: blur(0);
+  }
+  to {
     filter: blur(6px);
   }
 }
@@ -399,7 +413,8 @@ html:not([data-product-opening]) .product-lift {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
-  .product-lift {
+  .product-lift,
+  .product-lift-photo {
     animation: none;
   }
 }

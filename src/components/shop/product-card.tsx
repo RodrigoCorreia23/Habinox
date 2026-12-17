@@ -8,7 +8,14 @@
  * que leva o nome da passagem; sem ela (movimento reduzido), leva-o o cartão.
  */
 import Image from "next/image";
-import { type MouseEvent, useEffect, useRef, useState, ViewTransition } from "react";
+import {
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  ViewTransition,
+} from "react";
 import { createPortal } from "react-dom";
 import { Link } from "@/i18n/navigation";
 import { type Focus, objectPosition } from "@/lib/images";
@@ -22,7 +29,7 @@ const SIZES = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
 /** Se a página não chegar neste tempo (erro, sem rede), a fotografia volta ao cartão. */
 const GIVE_UP_MS = 20_000;
 
-type Box = { top: number; left: number; width: number; height: number };
+type Box = { top: number; left: number; width: number; height: number; zoomed: boolean };
 
 export function ProductCard({
   href,
@@ -41,13 +48,31 @@ export function ProductCard({
 }) {
   const [opening, setOpening] = useState(false);
   const [lift, setLift] = useState<Box | null>(null);
+  // A fotografia do cartão só se esconde quando a cópia já está pronta a mostrar.
+  const [ready, setReady] = useState(false);
   const photo = useRef<HTMLDivElement>(null);
+  const copy = useRef<HTMLImageElement>(null);
+
+  useLayoutEffect(() => {
+    if (!lift) return;
+    const image = copy.current;
+    if (!image) return;
+    let live = true;
+    image
+      .decode()
+      .catch(() => undefined)
+      .then(() => live && setReady(true));
+    return () => {
+      live = false;
+    };
+  }, [lift]);
 
   useEffect(() => {
     if (!opening) return;
     const giveUp = window.setTimeout(() => {
       setOpening(false);
       setLift(null);
+      setReady(false);
       clearProductOpening();
     }, GIVE_UP_MS);
     return () => {
@@ -66,7 +91,9 @@ export function ProductCard({
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const rect = photo.current?.getBoundingClientRect();
     if (imageUrl && rect && !reduced) {
-      setLift({ top: rect.top, left: rect.left, width: rect.width, height: rect.height });
+      // Com o rato em cima, o cartão mostra a fotografia aproximada: a cópia começa igual.
+      const zoomed = photo.current?.matches(":hover") ?? false;
+      setLift({ top: rect.top, left: rect.left, width: rect.width, height: rect.height, zoomed });
     }
   };
 
@@ -81,7 +108,10 @@ export function ProductCard({
             share="product-morph"
             default="none"
           >
-            <div ref={photo} className={lift ? "absolute inset-0 opacity-0" : "absolute inset-0"}>
+            <div
+              ref={photo}
+              className={lift && ready ? "absolute inset-0 opacity-0" : "absolute inset-0"}
+            >
               <Image
                 src={imageUrl}
                 alt=""
@@ -101,21 +131,34 @@ export function ProductCard({
         {name}
       </h2>
       {description && <p className="text-night-muted mt-2 line-clamp-2 text-sm">{description}</p>}
-      {lift &&
-        imageUrl &&
+      {opening &&
         createPortal(
-          <ViewTransition name={PRODUCT_PHOTO_TRANSITION} share="product-morph" default="none">
-            <div aria-hidden className="product-lift pointer-events-none fixed z-50" style={lift}>
-              <Image
-                src={imageUrl}
-                alt=""
-                fill
-                sizes={SIZES}
-                className="object-cover"
-                style={style}
-              />
-            </div>
-          </ViewTransition>,
+          <>
+            {/* Véu por cima da página: mais leve do que baixar a opacidade de tudo. */}
+            <div aria-hidden className="product-veil pointer-events-none fixed inset-0 z-40" />
+            {lift && imageUrl && (
+              <ViewTransition name={PRODUCT_PHOTO_TRANSITION} share="product-morph" default="none">
+                <div
+                  aria-hidden
+                  className="product-lift pointer-events-none fixed z-50"
+                  style={{ top: lift.top, left: lift.left, width: lift.width, height: lift.height }}
+                >
+                  <div className="product-lift-photo absolute inset-0 overflow-hidden">
+                    <Image
+                      ref={copy}
+                      src={imageUrl}
+                      alt=""
+                      fill
+                      loading="eager"
+                      sizes={SIZES}
+                      className={lift.zoomed ? "scale-[1.04] object-cover" : "object-cover"}
+                      style={style}
+                    />
+                  </div>
+                </div>
+              </ViewTransition>
+            )}
+          </>,
           document.body,
         )}
     </Link>
