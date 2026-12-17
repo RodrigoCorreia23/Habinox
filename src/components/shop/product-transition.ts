@@ -4,6 +4,9 @@
  */
 export const PRODUCT_PHOTO_TRANSITION = "produto-foto";
 
+/** `sizes` da fotografia grande da página do produto (galeria). */
+export const GALLERY_PHOTO_SIZES = "(min-width: 1024px) 58vw, 100vw";
+
 /**
  * Enquanto a página do produto não chega, o resto da página escurece e a fotografia
  * que flutua fica visível (`html[data-product-opening]`, CSS em globals.css). A página

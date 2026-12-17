@@ -8,7 +8,11 @@
 import Image from "next/image";
 import { type KeyboardEvent, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import { useTranslations } from "next-intl";
-import { clearProductOpening, PRODUCT_PHOTO_TRANSITION } from "./product-transition";
+import {
+  clearProductOpening,
+  GALLERY_PHOTO_SIZES,
+  PRODUCT_PHOTO_TRANSITION,
+} from "./product-transition";
 
 export function PhotoGallery({ photos, name }: { photos: string[]; name: string }) {
   // Chegou pela categoria: a página já não fica escurecida na imagem final da passagem.
@@ -49,7 +53,7 @@ export function PhotoGallery({ photos, name }: { photos: string[]; name: string 
             alt={t("photoAlt", { name, n: index + 1 })}
             fill
             priority={index === 0}
-            sizes="(min-width: 1024px) 58vw, 100vw"
+            sizes={GALLERY_PHOTO_SIZES}
             className="object-contain"
           />
         </figure>

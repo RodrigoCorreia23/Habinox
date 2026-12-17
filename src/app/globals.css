@@ -337,7 +337,7 @@ html:active-view-transition-type(category-sub) .vt-category-enter {
 /* Uma só fotografia: a do cartão sai num instante e a da página do produto faz a
    viagem toda, sem desvanecer (duas imagens a fundir-se davam um fantasma). */
 ::view-transition-old(.product-morph) {
-  animation: 200ms linear both vt-fade-out;
+  animation: 350ms ease-out both vt-fade-out;
 }
 ::view-transition-new(.product-morph) {
   animation: none;
@@ -372,7 +372,20 @@ html:not([data-product-opening]) .product-veil {
     product-float 1800ms ease-in-out 800ms infinite alternate;
 }
 .product-lift-photo {
-  animation: product-blur 1200ms ease-in-out 900ms infinite alternate both;
+  animation: product-blur 1200ms ease-in-out 1500ms infinite alternate both;
+}
+/* Com o rato em cima, o cartão mostrava a fotografia aproximada 4 %: a cópia desfaz
+   essa aproximação enquanto se levanta, para chegar à viagem igual à da página. */
+.product-unzoom {
+  animation: product-unzoom 800ms cubic-bezier(0.33, 1, 0.68, 1) both;
+}
+@keyframes product-unzoom {
+  from {
+    scale: 1.04;
+  }
+  to {
+    scale: 1;
+  }
 }
 @keyframes product-lift {
   to {
@@ -414,7 +427,8 @@ html:not([data-product-opening]) .product-veil {
     animation-delay: 0s !important;
   }
   .product-lift,
-  .product-lift-photo {
+  .product-lift-photo,
+  .product-unzoom {
     animation: none;
   }
 }

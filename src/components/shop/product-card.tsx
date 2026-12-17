@@ -7,7 +7,7 @@
  * React, "product-open"). A fotografia que flutua é uma cópia presa ao ecrã, e é ela
  * que leva o nome da passagem; sem ela (movimento reduzido), leva-o o cartão.
  */
-import Image from "next/image";
+import Image, { getImageProps } from "next/image";
 import {
   type MouseEvent,
   useEffect,
@@ -21,6 +21,7 @@ import { Link } from "@/i18n/navigation";
 import { type Focus, objectPosition } from "@/lib/images";
 import {
   clearProductOpening,
+  GALLERY_PHOTO_SIZES,
   PRODUCT_PHOTO_TRANSITION,
   startProductOpening,
 } from "./product-transition";
@@ -81,7 +82,28 @@ export function ProductCard({
     };
   }, [opening]);
 
+  // A fotografia grande da página do produto descarrega-se logo que o cartão é apontado
+  // (rato, dedo ou teclado): o mesmo ficheiro que a galeria vai pedir. Sem isto, na
+  // primeira visita, a passagem esperava por ela ou começava sem ela.
+  const warmed = useRef(false);
+  const warm = () => {
+    if (warmed.current || !imageUrl) return;
+    warmed.current = true;
+    const { props } = getImageProps({
+      src: imageUrl,
+      alt: "",
+      fill: true,
+      sizes: GALLERY_PHOTO_SIZES,
+    });
+    const image = document.createElement("img");
+    if (props.sizes) image.sizes = props.sizes;
+    if (props.srcSet) image.srcset = props.srcSet;
+    image.src = props.src;
+    image.decode().catch(() => undefined);
+  };
+
   const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    warm();
     // Abrir noutro separador ou janela: sem animação.
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
       return;
@@ -99,7 +121,15 @@ export function ProductCard({
 
   const style = { objectPosition: objectPosition(imageFocus) };
   return (
-    <Link href={href} className="group block" transitionTypes={["product-open"]} onClick={onClick}>
+    <Link
+      href={href}
+      className="group block"
+      transitionTypes={["product-open"]}
+      onClick={onClick}
+      onPointerEnter={warm}
+      onTouchStart={warm}
+      onFocus={warm}
+    >
       {/* Sem imagem, fica o fundo de uma imagem a carregar (DESIGN.md › surface). */}
       <div className="bg-night-surface relative flex aspect-[4/5] items-end overflow-hidden p-6">
         {imageUrl && (
@@ -151,7 +181,7 @@ export function ProductCard({
                       fill
                       loading="eager"
                       sizes={SIZES}
-                      className={lift.zoomed ? "scale-[1.04] object-cover" : "object-cover"}
+                      className={lift.zoomed ? "product-unzoom object-cover" : "object-cover"}
                       style={style}
                     />
                   </div>
