@@ -50,7 +50,7 @@ test("enviar o modelo 3D de um produto", async ({ page }) => {
 
   // GLB com outros nomes: guardado, com avisos.
   await upload("topsolid.glb", glb({ nodes: [{ name: "Part1" }], materials: [{ name: "Steel" }] }));
-  await expect(page.getByText("Modelo 3D guardado.")).toBeVisible();
+  await expect(page.getByText("Modelo 3D guardado.", { exact: true })).toBeVisible();
   await expect(page.getByText(/material chamado «acabamento»/)).toBeVisible();
 
   // GLB como combinado: sem avisos.
