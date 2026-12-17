@@ -238,7 +238,8 @@
     "category": {
       "configure": "Configurer",
       "empty": "Aucun modèle dans cette catégorie pour le moment.",
-      "breadcrumb": "Fil d’Ariane"
+      "breadcrumb": "Fil d’Ariane",
+      "from": "à partir de {price}"
     },
     "configurator": {
       "price": "Prix",

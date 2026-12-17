@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { intlLocale } from "@/i18n/locales";
+import { formatEuros } from "@/lib/money";
 import { routing } from "@/i18n/routing";
 import { openGraphBase, pageAlternates } from "@/lib/seo";
 import Image from "next/image";
@@ -141,6 +142,13 @@ export default async function CategoryPage({ params }: PageProps<"/[locale]/loja
                   imageUrl={product.imageUrl}
                   imageFocus={product.imageFocus}
                   configureLabel={t("category.configure")}
+                  fromLabel={
+                    product.fromCents === null
+                      ? null
+                      : t("category.from", {
+                          price: formatEuros(product.fromCents, intlLocale(locale)),
+                        })
+                  }
                 />
               </li>
             ))}

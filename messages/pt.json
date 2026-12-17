@@ -238,7 +238,8 @@
     "category": {
       "configure": "Configurar",
       "empty": "Ainda não há modelos nesta categoria.",
-      "breadcrumb": "Caminho"
+      "breadcrumb": "Caminho",
+      "from": "desde {price}"
     },
     "configurator": {
       "price": "Preço",

@@ -238,7 +238,8 @@
     "category": {
       "configure": "Configure",
       "empty": "There are no models in this category yet.",
-      "breadcrumb": "Breadcrumb"
+      "breadcrumb": "Breadcrumb",
+      "from": "from {price}"
     },
     "configurator": {
       "price": "Price",

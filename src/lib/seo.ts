@@ -145,8 +145,8 @@ export function organizationLd(company: CompanyInfo, baseUrl: string) {
 }
 
 /**
- * Um produto da loja. Sem `offers`: cada produto é feito por medida e não tem um
- * preço único (o «preço desde» está por decidir com o Bruno).
+ * Um produto da loja. Cada produto é feito por medida e não tem um preço único: a
+ * oferta é o «preço desde» (`AggregateOffer` com `lowPrice`, com IVA), quando há.
  */
 export function productLd(input: {
   name: string;
@@ -156,6 +156,8 @@ export function productLd(input: {
   images: string[];
   category: string;
   brand: string;
+  /** «Preço desde», com IVA, em cêntimos (null = sem oferta). */
+  fromCents?: number | null;
 }) {
   return {
     "@context": "https://schema.org",
@@ -166,5 +168,14 @@ export function productLd(input: {
     ...(input.images.length > 0 && { image: input.images }),
     category: input.category,
     brand: { "@type": "Brand", name: input.brand.replace(/®/g, "").trim() },
+    ...(typeof input.fromCents === "number" && {
+      offers: {
+        "@type": "AggregateOffer",
+        lowPrice: (input.fromCents / 100).toFixed(2),
+        priceCurrency: "EUR",
+        availability: "https://schema.org/InStock",
+        url: input.url,
+      },
+    }),
   };
 }

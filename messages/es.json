@@ -238,7 +238,8 @@
     "category": {
       "configure": "Configurar",
       "empty": "Todavía no hay modelos en esta categoría.",
-      "breadcrumb": "Ruta de navegación"
+      "breadcrumb": "Ruta de navegación",
+      "from": "desde {price}"
     },
     "configurator": {
       "price": "Precio",

@@ -470,7 +470,10 @@ export const GUIDE_CHAPTERS: GuideChapter[] = [
       {
         text: (
           <>
-            Quando estiver tudo certo, carregue em <B>Publicar na loja</B>.
+            Quando estiver tudo certo, carregue em <B>Publicar na loja</B>. No cartão da loja
+            aparece o «desde»: o preço com IVA com as medidas no mínimo e as opções que vêm
+            escolhidas (o mesmo valor aparece na coluna <B>Preço desde</B> da lista de produtos).
+            Acompanha logo os custos do ERP, as margens e o IVA.
           </>
         ),
       },

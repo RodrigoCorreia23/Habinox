@@ -98,4 +98,9 @@ test("linha de mão de obra por escalões de m²: o preço muda ao atravessar o 
   // 30 m² → 5 h × 23,50 € × 1,35 = 158,625 → 158,63 €
   await quote("6000", "5000");
   await expect(net).toContainText("158,63");
+
+  // «Preço desde» no cartão da categoria: medidas no mínimo (2 × 1 m = 2 m²) →
+  // 63,45 € + IVA de 23 % (14,59 €) = 78,04 €.
+  await page.goto(storeHref!.replace(/\/[^/]+$/, ""));
+  await expect(page.getByText(/^desde 78,04\s€$/)).toBeVisible();
 });

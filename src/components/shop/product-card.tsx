@@ -39,6 +39,7 @@ export function ProductCard({
   imageUrl,
   imageFocus,
   configureLabel,
+  fromLabel = null,
 }: {
   href: string;
   name: string;
@@ -46,6 +47,8 @@ export function ProductCard({
   imageUrl: string | null;
   imageFocus: Focus | null;
   configureLabel: string;
+  /** «desde 1 290,00 €» (null = sem preço). */
+  fromLabel?: string | null;
 }) {
   const [opening, setOpening] = useState(false);
   const [lift, setLift] = useState<Box | null>(null);
@@ -161,6 +164,7 @@ export function ProductCard({
         {name}
       </h2>
       {description && <p className="text-night-muted mt-2 line-clamp-2 text-sm">{description}</p>}
+      {fromLabel && <p className="text-night-soft mt-3 font-mono text-sm">{fromLabel}</p>}
       {opening &&
         createPortal(
           <>

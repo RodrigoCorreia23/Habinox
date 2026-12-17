@@ -3,6 +3,7 @@
  * O que vai para o browser (opções, valores, regras, textos) não inclui custos
  * nem margens; o preço calcula-se sempre aqui no servidor.
  */
+import { cache } from "react";
 import { and, asc, count, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/db/client";
@@ -17,7 +18,7 @@ import {
   resolveConfig,
   type Rule,
 } from "@/lib/options";
-import { calculatePrice, type PricingResult } from "@/lib/pricing";
+import { calculatePrice, type PricingResult, startingInput } from "@/lib/pricing";
 import { modelPaintNodes } from "@/server/catalog/models";
 import { listProductPhotos } from "@/server/catalog/product-photos";
 import { loadPricingModel, type PricingModel } from "@/server/catalog/formula";
@@ -92,6 +93,7 @@ export async function getStoreCategory(slug: string, locale: string) {
       categoryId: products.categoryId,
       imageUrl: products.imageUrl,
       imageFocus: products.imageFocus,
+      versionId: products.publishedVersionId,
     })
     .from(products)
     .where(
@@ -109,14 +111,34 @@ export async function getStoreCategory(slug: string, locale: string) {
     category,
     parent,
     children,
-    products: rows.map((row) => ({
-      ...row,
-      name: localize(row.name, locale),
-      description: row.description ? localize(row.description, locale) : null,
-      categorySlug: all.find((cat) => cat.id === row.categoryId)?.slug ?? slug,
-    })),
+    products: await Promise.all(
+      rows.map(async ({ versionId, ...row }) => ({
+        ...row,
+        fromCents: versionId ? await fromPriceCents(versionId) : null,
+        name: localize(row.name, locale),
+        description: row.description ? localize(row.description, locale) : null,
+        categorySlug: all.find((cat) => cat.id === row.categoryId)?.slug ?? slug,
+      })),
+    ),
   };
 }
+
+/**
+ * «Preço desde» (com IVA, em cêntimos) de uma versão: as medidas no mínimo e o que
+ * vem escolhido (`startingInput`). Calcula-se ao ler, como o preço ao vivo, para
+ * acompanhar logo os custos do ERP, as margens e o IVA. Null quando não há preço.
+ */
+export const fromPriceCents = cache(async (versionId: string): Promise<number | null> => {
+  const model = await loadPricingModel(versionId);
+  if (!model) return null;
+  const input = startingInput(model.input.options, model.meta, model.rules);
+  if (!input) return null;
+  const config = resolveConfig(model.input.options, model.rules, input);
+  if (config.errors.length > 0) return null;
+  const result = calculatePrice({ ...model.input, values: config.values });
+  if (!result.ok || result.netCents <= 0) return null;
+  return result.netCents + vatCentsOf(result.netCents, await getVatRate());
+});
 
 export interface ConfiguratorOption {
   key: string;
@@ -221,6 +243,7 @@ export async function getStoreProduct(categorySlug: string, productSlug: string,
     },
     category: { slug: row.category.slug, name: localize(row.category.name, locale) },
     configurator,
+    fromCents: await fromPriceCents(row.product.publishedVersionId),
   };
 }
 

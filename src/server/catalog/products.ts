@@ -201,6 +201,7 @@ export async function listProducts(filters: ProductFilters = {}) {
         category: categories.name,
         categorySlug: categories.slug,
         publishedVersion: published.version,
+        publishedVersionId: products.publishedVersionId,
       })
       .from(products)
       .innerJoin(categories, eq(categories.id, products.categoryId))

@@ -48,6 +48,7 @@ export default async function ProductPage({
     images: data.product.photos.map((photo) => new URL(photo, siteUrl()).toString()),
     category: data.category.name,
     brand: COMPANY.brand,
+    fromCents: data.fromCents,
   });
 
   return (

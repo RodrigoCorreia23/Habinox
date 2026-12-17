@@ -11,6 +11,31 @@ import {
 
 const BASE = "https://habinox.pt";
 
+describe("productLd com «preço desde»", () => {
+  const base = {
+    name: "Portão de correr",
+    description: null,
+    url: `${BASE}/pt/loja/portoes/correr`,
+    images: [],
+    category: "Portões",
+    brand: "HABINOX®",
+  };
+
+  it("oferta com o preço mais baixo, com IVA, em euros", () => {
+    expect(productLd({ ...base, fromCents: 129045 }).offers).toEqual({
+      "@type": "AggregateOffer",
+      lowPrice: "1290.45",
+      priceCurrency: "EUR",
+      availability: "https://schema.org/InStock",
+      url: base.url,
+    });
+  });
+
+  it("sem preço, sem oferta", () => {
+    expect(productLd({ ...base, fromCents: null })).not.toHaveProperty("offers");
+  });
+});
+
 describe("pageAlternates", () => {
   it("canónico na língua da página e alternativos só nas línguas visíveis", () => {
     expect(pageAlternates("en", "/loja/portoes", ["pt", "en"])).toEqual({

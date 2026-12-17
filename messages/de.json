@@ -238,7 +238,8 @@
     "category": {
       "configure": "Konfigurieren",
       "empty": "In dieser Kategorie gibt es noch keine Modelle.",
-      "breadcrumb": "Pfad"
+      "breadcrumb": "Pfad",
+      "from": "ab {price}"
     },
     "configurator": {
       "price": "Preis",

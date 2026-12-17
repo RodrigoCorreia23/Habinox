@@ -238,7 +238,8 @@
     "category": {
       "configure": "Configureren",
       "empty": "Er zijn nog geen modellen in deze categorie.",
-      "breadcrumb": "Kruimelpad"
+      "breadcrumb": "Kruimelpad",
+      "from": "vanaf {price}"
     },
     "configurator": {
       "price": "Prijs",

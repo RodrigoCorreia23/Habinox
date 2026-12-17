@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ImageOff, Plus } from "lucide-react";
 import { type Column, DataTable } from "@/components/admin/data-table";
 import { EmptyState } from "@/components/admin/empty-state";
+import { Money } from "@/components/admin/format";
 import { FilterTabs } from "@/components/admin/filter-tabs";
 import { PageBody } from "@/components/admin/page-body";
 import { PageHeader } from "@/components/admin/page-header";
@@ -12,6 +13,7 @@ import { StatusBadge } from "@/components/admin/status-badge";
 import { Button } from "@/components/ui/button";
 import { objectPosition } from "@/lib/images";
 import { requireAdmin } from "@/server/auth/session";
+import { fromPriceCents } from "@/server/store/catalog";
 import {
   listLeafCategories,
   listProducts,
@@ -71,6 +73,21 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
     productFilterLabels(filters),
   ]);
 
+  // «Preço desde» da versão na loja, como o cliente o vê no cartão (com IVA).
+  const fromPrices = new Map(
+    await Promise.all(
+      rows.map(
+        async (row) =>
+          [
+            row.id,
+            row.publishedVersionId && !row.archivedAt
+              ? await fromPriceCents(row.publishedVersionId)
+              : null,
+          ] as const,
+      ),
+    ),
+  );
+
   // As contagens dos separadores seguem os outros filtros (pesquisa, categoria…).
   const countOf = (status: keyof typeof PRODUCT_STATUS) =>
     inScope.filter((row) => row.status === status).length;
@@ -124,6 +141,16 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
         !row.imageUrl && !row.archivedAt ? (
           <span className="text-warn text-[13px]">Falta a imagem</span>
         ) : null,
+    },
+    {
+      key: "desde",
+      header: "Preço desde",
+      align: "right",
+      mobile: "meta",
+      cell: (row) => {
+        const cents = fromPrices.get(row.id);
+        return cents == null ? null : <Money cents={cents} />;
+      },
     },
     {
       key: "estado",
