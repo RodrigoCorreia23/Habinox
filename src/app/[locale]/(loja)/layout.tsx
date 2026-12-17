@@ -52,7 +52,9 @@ export default async function ShopLayout({ children }: LayoutProps<"/[locale]">)
           </div>
         </nav>
       </header>
-      <div className="flex flex-1 flex-col">{children}</div>
+      <div data-shop-content className="flex flex-1 flex-col">
+        {children}
+      </div>
       <footer className="border-night-line text-night-faint border-t">
         <div className="mx-auto grid w-full max-w-[1440px] gap-6 px-5 py-10 text-xs md:px-14">
           <div className="flex flex-wrap items-center justify-between gap-4">

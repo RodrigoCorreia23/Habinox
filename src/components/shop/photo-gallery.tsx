@@ -6,11 +6,13 @@
  * rato, o dedo ou as setas do teclado.
  */
 import Image from "next/image";
-import { type KeyboardEvent, useRef, useState, ViewTransition } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState, ViewTransition } from "react";
 import { useTranslations } from "next-intl";
-import { PRODUCT_PHOTO_TRANSITION } from "./product-transition";
+import { clearProductOpening, PRODUCT_PHOTO_TRANSITION } from "./product-transition";
 
 export function PhotoGallery({ photos, name }: { photos: string[]; name: string }) {
+  // Chegou pela categoria: a página já não fica escurecida na imagem final da passagem.
+  useLayoutEffect(() => clearProductOpening(), []);
   const t = useTranslations("Shop.configurator");
   const [current, setCurrent] = useState(0);
   const thumbs = useRef<(HTMLButtonElement | null)[]>([]);
