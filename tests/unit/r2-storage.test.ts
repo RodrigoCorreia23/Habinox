@@ -18,11 +18,14 @@ describe("R2Storage", () => {
   it("guarda com PUT assinado no bucket", async () => {
     const fetchMock = mockFetch(new Response(null, { status: 200 }));
     await storage.put("produtos/a.webp", Buffer.from("x"), "image/webp");
-    const request = sent(fetchMock);
-    expect(request.method).toBe("PUT");
-    expect(request.url).toBe(`${BASE}/produtos/a.webp`);
-    expect(request.headers.get("Content-Type")).toBe("image/webp");
-    expect(request.headers.get("Authorization")).toMatch(/^AWS4-HMAC-SHA256 Credential=chave\//);
+    // Corpo em bytes (com tamanho), não num Request: o fetch do Next tornava-o stream.
+    const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    expect(init.method).toBe("PUT");
+    expect(url).toBe(`${BASE}/produtos/a.webp`);
+    expect(init.body).toBeInstanceOf(Uint8Array);
+    const headers = new Headers(init.headers);
+    expect(headers.get("Content-Type")).toBe("image/webp");
+    expect(headers.get("Authorization")).toMatch(/^AWS4-HMAC-SHA256 Credential=chave\//);
   });
 
   it("falha se o R2 recusar guardar", async () => {

@@ -97,11 +97,19 @@ export class R2Storage implements ObjectStorage {
     return `${this.base}/${key}`;
   }
 
+  // Assina e envia o corpo como bytes, não dentro de um Request: no servidor o Next
+  // copia o Request e passa o corpo como stream, sem tamanho, e o R2 recusa (411).
   async put(key: string, body: Buffer, contentType: string) {
-    const response = await this.client.fetch(this.url(key), {
+    const bytes = new Uint8Array(body);
+    const signed = await this.client.sign(this.url(key), {
       method: "PUT",
-      body: new Uint8Array(body),
+      body: bytes,
       headers: { "Content-Type": contentType },
+    });
+    const response = await fetch(signed.url, {
+      method: "PUT",
+      headers: signed.headers,
+      body: bytes,
     });
     if (!response.ok) throw new Error(`R2: falhou guardar ${key} (${response.status})`);
   }
