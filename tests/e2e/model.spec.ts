@@ -53,13 +53,27 @@ test("enviar o modelo 3D de um produto", async ({ page }) => {
   await expect(page.getByText("Modelo 3D guardado.", { exact: true })).toBeVisible();
   await expect(page.getByText(/material chamado «acabamento»/)).toBeVisible();
 
-  // GLB como combinado: sem avisos.
+  // GLB como combinado: sem avisos, e a lista de peças lida do ficheiro (um montante
+  // de tubo 50 com 2 m; as medidas vêm dos limites do accessor, sem geometria).
   await upload(
     "portao.glb",
-    glb({ nodes: [{ name: "folha" }], materials: [{ name: "acabamento" }] }),
+    glb({
+      scene: 0,
+      scenes: [{ nodes: [0] }],
+      nodes: [
+        { name: "folha", children: [1] },
+        { name: "Tubo Quadrado - 50 × 1.5 <7>", mesh: 0 },
+      ],
+      meshes: [{ primitives: [{ attributes: { POSITION: 0 }, material: 0 }] }],
+      accessors: [{ min: [-0.025, 0, -0.025], max: [0.025, 2, 0.025] }],
+      materials: [{ name: "acabamento" }],
+    }),
   );
   await expect(page.getByRole("button", { name: "Trocar modelo 3D" })).toBeVisible();
   await expect(page.getByText(/material chamado «acabamento»/)).toHaveCount(0);
+  const parts = page.getByRole("table", { name: "Peças do modelo 3D" });
+  await expect(parts).toContainText("Tubo Quadrado - 50 × 1.5");
+  await expect(parts).toContainText("2 m");
 
   // Na pré-visualização da loja, o botão «3D» ao lado do desenho.
   await page.goto(previewPath);

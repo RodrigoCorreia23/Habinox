@@ -26,6 +26,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { Focus } from "@/lib/images";
+import type { ModelInfo } from "@/lib/glb-parts";
 import type { LocalizedText } from "@/lib/localized";
 import type { Condition, RuleEffect } from "@/lib/options";
 import type { BuilderSpec } from "@/lib/pricing/builder";
@@ -171,6 +172,11 @@ export const products = pgTable(
     imageUrl: text(),
     imageFocus: jsonb().$type<Focus>(),
     modelGlbUrl: text(),
+    /**
+     * O que se leu do modelo no envio (avisos e lista de peças), para o passo 1 não
+     * ler o ficheiro (até 40 MB) a cada visita. Null = por ler (modelos antigos).
+     */
+    modelInfo: jsonb().$type<ModelInfo>(),
     /** A versão que a loja mostra; null = ainda não publicado. */
     publishedVersionId: uuid().references((): AnyPgColumn => productVersions.id),
     archivedAt: archivedAt(),

@@ -30,7 +30,7 @@ import type { Rule } from "@/lib/options";
 import { requireAdmin } from "@/server/auth/session";
 import { getBuilderData, listBuilderSources } from "@/server/catalog/builder";
 import { listLines, loadPricingModel } from "@/server/catalog/formula";
-import { modelWarnings } from "@/server/catalog/models";
+import { productModelInfo } from "@/server/catalog/models";
 import { listOptions } from "@/server/catalog/options";
 import { getProduct, listLeafCategories, listVersionOptions } from "@/server/catalog/products";
 import { checkVersionIssues, listRules } from "@/server/catalog/rules";
@@ -328,8 +328,8 @@ export async function WizardView({
 
   let body: React.ReactNode;
   if (step === 1) {
-    const [modelChecks, photos] = await Promise.all([
-      modelWarnings(product.modelGlbUrl),
+    const [modelInfo, photos] = await Promise.all([
+      productModelInfo(product),
       listProductPhotos(product.id),
     ]);
     body = (
@@ -360,7 +360,7 @@ export async function WizardView({
           <ModelField
             productId={product.id}
             initialUrl={product.modelGlbUrl}
-            initialWarnings={modelChecks}
+            initialInfo={modelInfo}
           />
         </Panel>
         <Panel className="lg:col-span-2">

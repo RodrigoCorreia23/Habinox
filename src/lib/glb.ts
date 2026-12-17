@@ -31,6 +31,22 @@ export type GlbResult = { ok: true; info: GlbInfo } | { ok: false; message: stri
 const MAGIC = 0x46546c67; // "glTF"
 const JSON_CHUNK = 0x4e4f534a; // "JSON"
 
+/** O JSON de um GLB válido (glTF 2.0, inteiro); null se não for. */
+export function readGlbJson(bytes: Uint8Array): unknown {
+  if (bytes.byteLength < 20) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(0, true) !== MAGIC || view.getUint32(4, true) !== 2) return null;
+  if (view.getUint32(8, true) !== bytes.byteLength) return null;
+  const jsonLength = view.getUint32(12, true);
+  if (view.getUint32(16, true) !== JSON_CHUNK || 20 + jsonLength > bytes.byteLength) return null;
+  try {
+    const json: unknown = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength)));
+    return typeof json === "object" && json !== null ? json : null;
+  } catch {
+    return null;
+  }
+}
+
 export function inspectGlb(bytes: Uint8Array): GlbResult {
   if (bytes.byteLength < 20) return { ok: false, message: "O ficheiro não é um GLB." };
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);

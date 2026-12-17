@@ -3,27 +3,31 @@
 /**
  * Modelo 3D do produto (GLB exportado do TopSolid): enviar, trocar e remover.
  * Envia para /admin/modelos (rota, não server action, por causa do tamanho).
- * Os nomes das peças em falta aparecem como avisos: o ficheiro fica guardado.
+ * Os nomes das peças em falta aparecem como avisos: o ficheiro fica guardado. Por
+ * baixo, a lista de peças lida do ficheiro (ModelPartsTable).
  */
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
 import { Box } from "lucide-react";
 import { ConfirmButton } from "@/components/admin/confirm-button";
+import { ModelPartsTable } from "@/components/admin/model-parts";
 import { Notice } from "@/components/admin/notice";
 import { useToast } from "@/components/admin/toaster";
 import { Button } from "@/components/ui/button";
+import type { ModelInfo } from "@/lib/glb-parts";
 
-type Result = { ok: true; url: string | null; warnings: string[] } | { ok: false; message: string };
+type Result =
+  { ok: true; url: string | null; info: ModelInfo | null } | { ok: false; message: string };
 
 export function ModelField({
   productId,
   initialUrl,
-  initialWarnings,
+  initialInfo,
 }: {
   productId: string;
   initialUrl: string | null;
-  /** Avisos do modelo guardado (null = sem modelo). */
-  initialWarnings: string[] | null;
+  /** Avisos e peças do modelo guardado (null = sem modelo). */
+  initialInfo: ModelInfo | null;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -31,7 +35,8 @@ export function ModelField({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>(initialWarnings ?? []);
+  const [info, setInfo] = useState<ModelInfo | null>(initialInfo);
+  const warnings = info?.warnings ?? [];
 
   async function send(action: "save" | "remove", file?: File) {
     setBusy(true);
@@ -48,7 +53,7 @@ export function ModelField({
     if (input.current) input.current.value = "";
     if (!result) return setError("Não foi possível enviar. Verifique a ligação e tente de novo.");
     if (!result.ok) return setError(result.message);
-    setWarnings(result.warnings);
+    setInfo(result.info);
     toast({
       tone: "ok",
       message: action === "remove" ? "Modelo 3D removido." : "Modelo 3D guardado.",
@@ -120,6 +125,7 @@ export function ModelField({
           </ul>
         </Notice>
       )}
+      {initialUrl && info?.parts && <ModelPartsTable model={info.parts} />}
     </div>
   );
 }

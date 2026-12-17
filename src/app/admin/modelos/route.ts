@@ -39,7 +39,8 @@ export async function POST(request: Request) {
         productId: id,
         userId: session.user.id,
         url: result.url,
-        warnings: result.warnings.length,
+        warnings: result.info?.warnings.length ?? 0,
+        parts: result.info?.parts?.parts.length ?? 0,
       });
       revalidatePath(`/admin/produtos/${id}`);
     }

@@ -211,6 +211,7 @@ Contrastes verificados: `amber-ink`/`canvas` 5,36 · `amber-ink`/branco 5,90 · 
 
 ### Componentes
 
+- **Peças do modelo:** no passo 1 do produto, por baixo do modelo 3D, a lista do que o ficheiro do TopSolid tem (perfis com o comprimento, chapas com a área e a espessura, peças e peças pequenas), numa DataTable com o tamanho do modelo por cima. Números em Plex Sans tabular com a unidade em `steel`; no telemóvel a quantidade e o «cada» passam para a linha de baixo do nome e fica à direita o total (`src/components/admin/model-parts.tsx`).
 - **PriceTicket, a assinatura do backoffice:** o preço na loja com IVA em grande (28–32px), «sem IVA» por baixo, a decomposição recolhida em «Como se chega a este preço» com guias pontilhadas até ao valor, e à parte, em `surface-alt`, o custo estimado e a margem bruta com «Só para si, o cliente não vê». Serve todos os sítios onde há dinheiro.
 - **Botões:** primário âmbar (um por ecrã); secundário branco com borda `line-strong`; ghost; destructive em texto vermelho; `danger` cheio só para confirmar dentro de um diálogo. A carregar, dizem «A guardar…» sem mudar de largura.
 - **Confirmações:** em linha (ConfirmButton) para o que se desfaz; diálogo (ConfirmDialog) que diz a consequência para o que não se desfaz ou tem efeito comercial (publicar, IVA, estado de encomenda com email, apagar dados). As ações destrutivas ficam à esquerda ou numa «Zona de perigo», nunca junto de Guardar.
