@@ -21,7 +21,8 @@
       "signIn": "Inloggen",
       "cartCount": "Winkelwagen, {count, plural, =0 {leeg} one {# artikel} other {# artikelen}}",
       "about": "Over Habinox",
-      "home": "Habinox, startpagina van de winkel"
+      "home": "Habinox, startpagina van de winkel",
+      "signOut": "Uitloggen"
     },
     "loading": "Bezig met laden",
     "hero": {
@@ -144,7 +145,6 @@
     "greeting": "Hallo, {name}.",
     "greetingNoName": "Hallo.",
     "signedInAs": "Ingelogd als {email}",
-    "signOut": "Uitloggen",
     "orders": "Mijn bestellingen",
     "ordersCount": "{count, plural, one {# bestelling} other {# bestellingen}}",
     "noOrders": "U hebt nog geen bestelling geplaatst.",
@@ -246,7 +246,8 @@
       "account": "Account",
       "main": "Hoofdnavigatie",
       "cart": "Winkelwagen",
-      "cartCount": "Winkelwagen, {count, plural, =0 {leeg} one {# artikel} other {# artikelen}}"
+      "cartCount": "Winkelwagen, {count, plural, =0 {leeg} one {# artikel} other {# artikelen}}",
+      "signOut": "Uitloggen"
     },
     "footer": {
       "vat": "Prijzen inclusief btw.",

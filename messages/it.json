@@ -21,7 +21,8 @@
       "signIn": "Accedi",
       "cartCount": "Carrello, {count, plural, =0 {vuoto} one {# articolo} other {# articoli}}",
       "about": "Chi è Habinox",
-      "home": "Habinox, home del negozio"
+      "home": "Habinox, home del negozio",
+      "signOut": "Esci"
     },
     "loading": "Caricamento",
     "hero": {
@@ -144,7 +145,6 @@
     "greeting": "Buongiorno, {name}.",
     "greetingNoName": "Buongiorno.",
     "signedInAs": "Accesso effettuato come {email}",
-    "signOut": "Esci",
     "orders": "I miei ordini",
     "ordersCount": "{count, plural, one {# ordine} other {# ordini}}",
     "noOrders": "Non ha ancora effettuato ordini.",
@@ -246,7 +246,8 @@
       "account": "Account",
       "main": "Navigazione principale",
       "cart": "Carrello",
-      "cartCount": "Carrello, {count, plural, =0 {vuoto} one {# articolo} other {# articoli}}"
+      "cartCount": "Carrello, {count, plural, =0 {vuoto} one {# articolo} other {# articoli}}",
+      "signOut": "Esci"
     },
     "footer": {
       "vat": "Prezzi IVA inclusa.",

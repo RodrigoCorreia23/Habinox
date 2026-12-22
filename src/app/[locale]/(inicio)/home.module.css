@@ -166,6 +166,23 @@
 .tools a:hover {
   color: var(--cream);
 }
+/* «Sair», com a sessão iniciada: igual às ligações ao lado. */
+.signOut {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--color-night-soft);
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.signOut:hover {
+  color: var(--cream);
+}
 .bag svg {
   width: 20px;
   height: 20px;

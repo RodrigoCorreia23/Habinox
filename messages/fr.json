@@ -21,7 +21,8 @@
       "signIn": "Se connecter",
       "cartCount": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}",
       "about": "À propos d’Habinox",
-      "home": "Habinox, accueil de la boutique"
+      "home": "Habinox, accueil de la boutique",
+      "signOut": "Se déconnecter"
     },
     "loading": "Chargement",
     "hero": {
@@ -144,7 +145,6 @@
     "greeting": "Bonjour, {name}.",
     "greetingNoName": "Bonjour.",
     "signedInAs": "Connecté en tant que {email}",
-    "signOut": "Se déconnecter",
     "orders": "Mes commandes",
     "ordersCount": "{count, plural, one {# commande} other {# commandes}}",
     "noOrders": "Vous n’avez encore passé aucune commande.",
@@ -246,7 +246,8 @@
       "account": "Compte",
       "main": "Navigation principale",
       "cart": "Panier",
-      "cartCount": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}"
+      "cartCount": "Panier, {count, plural, =0 {vide} one {# article} other {# articles}}",
+      "signOut": "Se déconnecter"
     },
     "footer": {
       "vat": "Prix TTC (TVA incluse).",

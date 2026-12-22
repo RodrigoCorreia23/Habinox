@@ -18,7 +18,6 @@ import { listStoreCategories } from "@/server/store/catalog";
 import { getCurrentCart } from "@/server/store/current-cart";
 import { HelpAside, QuotesSection } from "./sections";
 import { MarketingToggle } from "./marketing-toggle";
-import { SignOutButton } from "./sign-out-button";
 
 export async function generateMetadata({
   params,
@@ -101,10 +100,7 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
           <h1 className="font-display mt-5 text-[clamp(44px,6vw,80px)] leading-[0.98]">
             {name ? t("greeting", { name }) : t("greetingNoName")}
           </h1>
-          <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1">
-            <p className="text-night-soft text-sm">{session.user.email}</p>
-            <SignOutButton />
-          </div>
+          <p className="text-night-soft mt-6 text-sm">{session.user.email}</p>
         </div>
       </header>
 

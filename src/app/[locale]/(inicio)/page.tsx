@@ -12,6 +12,7 @@ import { LocaleSwitcher } from "@/components/shop/locale-switcher";
 import { Link } from "@/i18n/navigation";
 import { objectPosition } from "@/lib/images";
 import { categoryTransitionName, provisionalCategoryPhoto } from "@/lib/provisional-photos";
+import { SignOutButton } from "@/components/shop/sign-out-button";
 import { getSession } from "@/server/auth/session";
 import { cartItemCount } from "@/server/store/cart";
 import { firstPublishedProductPath, listStoreCategories } from "@/server/store/catalog";
@@ -142,6 +143,7 @@ export default async function HomePage({ params, searchParams }: PageProps<"/[lo
               </svg>
               {count > 0 && <span className={styles.count}>{count}</span>}
             </Link>
+            {session && <SignOutButton label={t("nav.signOut")} className={styles.signOut} />}
           </div>
         </nav>
       </header>

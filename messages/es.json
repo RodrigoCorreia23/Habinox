@@ -21,7 +21,8 @@
       "signIn": "Iniciar sesión",
       "cartCount": "Carrito, {count, plural, =0 {vacío} one {# artículo} other {# artículos}}",
       "about": "Sobre Habinox",
-      "home": "Habinox, inicio de la tienda"
+      "home": "Habinox, inicio de la tienda",
+      "signOut": "Salir"
     },
     "loading": "Cargando",
     "hero": {
@@ -144,7 +145,6 @@
     "greeting": "Hola, {name}.",
     "greetingNoName": "Hola.",
     "signedInAs": "Sesión iniciada como {email}",
-    "signOut": "Cerrar sesión",
     "orders": "Mis pedidos",
     "ordersCount": "{count, plural, one {# pedido} other {# pedidos}}",
     "noOrders": "Todavía no ha hecho ningún pedido.",
@@ -246,7 +246,8 @@
       "account": "Cuenta",
       "main": "Navegación principal",
       "cart": "Carrito",
-      "cartCount": "Carrito, {count, plural, =0 {vacío} one {# artículo} other {# artículos}}"
+      "cartCount": "Carrito, {count, plural, =0 {vacío} one {# artículo} other {# artículos}}",
+      "signOut": "Salir"
     },
     "footer": {
       "vat": "Precios con IVA incluido.",
