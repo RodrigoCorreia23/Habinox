@@ -148,12 +148,16 @@
     "orders": "Mijn bestellingen",
     "ordersCount": "{count, plural, one {# bestelling} other {# bestellingen}}",
     "noOrders": "U hebt nog geen bestelling geplaatst.",
-    "noOrdersHelp": "Kies wat u wilt laten maken, vul de maten in en zie meteen de prijs.",
     "browse": "Naar de winkel",
     "items": "{count, plural, one {# artikel} other {# artikelen}}",
     "placedOn": "Geplaatst op {date}",
     "open": "Bestelling {number} bekijken",
     "moreProducts": "{name} en {count, plural, one {# ander product} other {# andere producten}}",
+    "discover": {
+      "title": "Kies wat u wilt laten maken",
+      "titleMore": "Bekijk andere producten",
+      "help": "Vul de maten in en zie meteen de prijs."
+    },
     "quotes": {
       "title": "Uw offertes",
       "count": "{count, plural, one {# product} other {# producten}}",

@@ -148,12 +148,16 @@
     "orders": "Meine Bestellungen",
     "ordersCount": "{count, plural, one {# Bestellung} other {# Bestellungen}}",
     "noOrders": "Sie haben noch keine Bestellung aufgegeben.",
-    "noOrdersHelp": "Wählen Sie, was gefertigt werden soll, geben Sie die Maße ein und sehen Sie sofort den Preis.",
     "browse": "Zum Shop",
     "items": "{count, plural, one {# Artikel} other {# Artikel}}",
     "placedOn": "Aufgegeben am {date}",
     "open": "Bestellung {number} ansehen",
     "moreProducts": "{name} und {count, plural, one {# weiteres Produkt} other {# weitere Produkte}}",
+    "discover": {
+      "title": "Wählen Sie, was gefertigt werden soll",
+      "titleMore": "Weitere Produkte ansehen",
+      "help": "Geben Sie die Maße ein und sehen Sie sofort den Preis."
+    },
     "quotes": {
       "title": "Ihre Angebote",
       "count": "{count, plural, one {# Produkt} other {# Produkte}}",

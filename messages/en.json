@@ -148,12 +148,16 @@
     "orders": "My orders",
     "ordersCount": "{count, plural, one {# order} other {# orders}}",
     "noOrders": "You have not placed any orders yet.",
-    "noOrdersHelp": "Choose what you want made, enter the measurements and see the price straight away.",
     "browse": "Browse the shop",
     "items": "{count, plural, one {# item} other {# items}}",
     "placedOn": "Placed on {date}",
     "open": "View order {number}",
     "moreProducts": "{name} and {count, plural, one {# more product} other {# more products}}",
+    "discover": {
+      "title": "Choose what you want made",
+      "titleMore": "See other products",
+      "help": "Enter the measurements and see the price straight away."
+    },
     "quotes": {
       "title": "Your quotes",
       "count": "{count, plural, one {# product} other {# products}}",

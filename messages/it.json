@@ -148,12 +148,16 @@
     "orders": "I miei ordini",
     "ordersCount": "{count, plural, one {# ordine} other {# ordini}}",
     "noOrders": "Non ha ancora effettuato ordini.",
-    "noOrdersHelp": "Scelga cosa vuole far realizzare, indichi le misure e veda subito il prezzo.",
     "browse": "Vedi il negozio",
     "items": "{count, plural, one {# articolo} other {# articoli}}",
     "placedOn": "Effettuato il {date}",
     "open": "Vedi ordine {number}",
     "moreProducts": "{name} e {count, plural, one {# altro prodotto} other {# altri prodotti}}",
+    "discover": {
+      "title": "Scelga cosa vuole far realizzare",
+      "titleMore": "Veda altri prodotti",
+      "help": "Indichi le misure e veda subito il prezzo."
+    },
     "quotes": {
       "title": "I Suoi preventivi",
       "count": "{count, plural, one {# prodotto} other {# prodotti}}",

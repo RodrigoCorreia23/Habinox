@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { intlLocale } from "@/i18n/locales";
 import { Link } from "@/i18n/navigation";
+import { objectPosition } from "@/lib/images";
 import { formatEuros } from "@/lib/money";
 import { getCartView, MAX_QUANTITY } from "@/server/store/cart";
 import { removeItemAction, setQuantityAction } from "./actions";
@@ -49,8 +51,36 @@ export default async function CartPage({ params }: PageProps<"/[locale]/carrinho
         <div className="mt-12 grid gap-14 lg:grid-cols-12">
           <ul className="border-night-line divide-night-line divide-y border-y lg:col-span-8">
             {lines.map((line) => (
-              <li key={line.id} className="grid gap-4 py-8 sm:grid-cols-[1fr_auto]">
-                <div>
+              <li
+                key={line.id}
+                className="grid grid-cols-[88px_1fr] gap-x-5 gap-y-4 py-8 sm:grid-cols-[120px_1fr_auto] sm:gap-x-8"
+              >
+                {/* Fotografia principal do produto (de hoje); sem fotografia, o fundo da imagem. */}
+                <div className="bg-night-surface relative row-span-2 aspect-[4/5] w-full self-start overflow-hidden sm:row-span-1">
+                  {line.imageUrl &&
+                    (line.productUrl ? (
+                      <Link href={line.productUrl} tabIndex={-1} aria-hidden>
+                        <Image
+                          src={line.imageUrl}
+                          alt=""
+                          fill
+                          sizes="120px"
+                          className="object-cover"
+                          style={{ objectPosition: objectPosition(line.imageFocus) }}
+                        />
+                      </Link>
+                    ) : (
+                      <Image
+                        src={line.imageUrl}
+                        alt=""
+                        fill
+                        sizes="120px"
+                        className="object-cover opacity-50"
+                        style={{ objectPosition: objectPosition(line.imageFocus) }}
+                      />
+                    ))}
+                </div>
+                <div className="min-w-0">
                   <h2 className="font-display text-2xl font-normal">
                     {line.productUrl ? (
                       <Link href={line.productUrl} className="hover:text-amber">
@@ -81,7 +111,7 @@ export default async function CartPage({ params }: PageProps<"/[locale]/carrinho
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-start gap-4 sm:flex-col sm:items-end">
+                <div className="col-start-2 flex flex-wrap items-start gap-4 sm:col-start-auto sm:flex-col sm:items-end">
                   {line.unitTotalCents !== null && (
                     <p className="font-mono text-2xl tabular-nums">
                       {money(line.unitTotalCents * line.quantity)}

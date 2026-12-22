@@ -69,11 +69,8 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
   // Orçamentos guardados: o carrinho da conta, com o preço em vigor de cada linha.
   const cartView = cart ? await getCartView(cart.id, locale) : null;
   const cartLines = cartView?.lines ?? [];
-  // Conta sem encomendas: as famílias da loja, para começar (só as de cima).
-  const families =
-    orders.length === 0
-      ? (await listStoreCategories(locale)).filter((c) => !c.parentId).slice(0, 6)
-      : [];
+  // As famílias da loja (só as de cima), para começar ou para ver outros produtos.
+  const families = (await listStoreCategories(locale)).filter((c) => !c.parentId).slice(0, 6);
   const name = firstName(session.user.name, session.user.email);
 
   return (
@@ -133,49 +130,7 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
               </div>
 
               {orders.length === 0 ? (
-                <div className="mt-8">
-                  <p className="text-night-text text-lg">{t("noOrders")}</p>
-                  <p className="text-night-muted mt-2 max-w-xl leading-relaxed">
-                    {t("noOrdersHelp")}
-                  </p>
-                  {families.length > 0 ? (
-                    <ul className={`mt-10 grid gap-x-6 gap-y-10 ${familyColumns(families.length)}`}>
-                      {families.map((family) => (
-                        <li key={family.id}>
-                          <Link href={`/loja/${family.slug}`} className="group block">
-                            <div className="bg-night-surface relative aspect-[4/3] overflow-hidden">
-                              <Image
-                                src={family.imageUrl ?? provisionalCategoryPhoto(family.slug)}
-                                alt=""
-                                fill
-                                sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
-                                className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                                style={{
-                                  objectPosition: objectPosition(
-                                    family.imageUrl ? family.imageFocus : null,
-                                  ),
-                                }}
-                              />
-                            </div>
-                            <p className="font-display group-hover:text-amber mt-4 flex items-baseline justify-between gap-4 text-2xl transition-colors">
-                              {family.name}
-                              <span
-                                aria-hidden
-                                className="text-night-faint group-hover:text-amber text-base transition-[color,transform] group-hover:translate-x-1"
-                              >
-                                →
-                              </span>
-                            </p>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <Link href="/#familias" className={`${footerLink} mt-6 inline-block text-sm`}>
-                      {t("browse")}
-                    </Link>
-                  )}
-                </div>
+                <p className="text-night-muted mt-8 text-lg">{t("noOrders")}</p>
               ) : (
                 <ul className="border-night-line divide-night-line mt-8 divide-y border-y">
                   {orders.map((order) => {
@@ -288,6 +243,61 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
                 </ul>
               )}
             </section>
+
+            {families.length > 0 && (
+              <section aria-labelledby="familias">
+                <div className="flex items-baseline justify-between gap-6">
+                  <h2
+                    id="familias"
+                    className="font-display text-[clamp(32px,4vw,48px)] leading-none"
+                  >
+                    {orders.length > 0 || cartLines.length > 0
+                      ? t("discover.titleMore")
+                      : t("discover.title")}
+                  </h2>
+                  <Link
+                    href="/#familias"
+                    className={`${footerLink} shrink-0 text-sm whitespace-nowrap`}
+                  >
+                    {t("browse")}
+                  </Link>
+                </div>
+                <p className="text-night-muted mt-4 max-w-xl leading-relaxed">
+                  {t("discover.help")}
+                </p>
+                <ul className={`mt-10 grid gap-x-6 gap-y-10 ${familyColumns(families.length)}`}>
+                  {families.map((family) => (
+                    <li key={family.id}>
+                      <Link href={`/loja/${family.slug}`} className="group block">
+                        <div className="bg-night-surface relative aspect-[4/3] overflow-hidden">
+                          <Image
+                            src={family.imageUrl ?? provisionalCategoryPhoto(family.slug)}
+                            alt=""
+                            fill
+                            sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
+                            className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                            style={{
+                              objectPosition: objectPosition(
+                                family.imageUrl ? family.imageFocus : null,
+                              ),
+                            }}
+                          />
+                        </div>
+                        <p className="font-display group-hover:text-amber mt-4 flex items-baseline justify-between gap-4 text-2xl transition-colors">
+                          {family.name}
+                          <span
+                            aria-hidden
+                            className="text-night-faint group-hover:text-amber text-base transition-[color,transform] group-hover:translate-x-1"
+                          >
+                            →
+                          </span>
+                        </p>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
           </div>
 
           <HelpAside />

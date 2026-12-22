@@ -148,12 +148,16 @@
     "orders": "Mis pedidos",
     "ordersCount": "{count, plural, one {# pedido} other {# pedidos}}",
     "noOrders": "Todavía no ha hecho ningún pedido.",
-    "noOrdersHelp": "Elija lo que quiere fabricar, indique las medidas y vea el precio al momento.",
     "browse": "Ver la tienda",
     "items": "{count, plural, one {# artículo} other {# artículos}}",
     "placedOn": "Realizado el {date}",
     "open": "Ver pedido {number}",
     "moreProducts": "{name} y {count, plural, one {# producto más} other {# productos más}}",
+    "discover": {
+      "title": "Elija lo que quiere fabricar",
+      "titleMore": "Vea otros productos",
+      "help": "Indique las medidas y vea el precio al momento."
+    },
     "quotes": {
       "title": "Sus presupuestos",
       "count": "{count, plural, one {# producto} other {# productos}}",
