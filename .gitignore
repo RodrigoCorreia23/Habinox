@@ -52,3 +52,6 @@ next-env.d.ts
 
 # imagens enviadas no backoffice em desenvolvimento (STORAGE_DIR)
 /.data/
+
+# proposta comercial (valores e condições do cliente): não entra no git, o repositório é público
+/docs/plano/Proposta_Plataforma_Digital.pdf
