@@ -154,6 +154,18 @@
     "placedOn": "Aufgegeben am {date}",
     "open": "Bestellung {number} ansehen",
     "moreProducts": "{name} und {count, plural, one {# weiteres Produkt} other {# weitere Produkte}}",
+    "quotes": {
+      "title": "Ihre Angebote",
+      "count": "{count, plural, one {# Produkt} other {# Produkte}}",
+      "help": "Was Sie konfiguriert und im Warenkorb gespeichert haben, mit garantiertem Preis. Bestellen Sie, wann Sie möchten.",
+      "validUntil": "Preis garantiert bis {date}.",
+      "edit": "Im Warenkorb ansehen und ändern"
+    },
+    "help": {
+      "title": "Brauchen Sie Hilfe?",
+      "text": "Sprechen Sie mit der Werkstatt: Wir helfen Ihnen beim Messen, bei der Auswahl und begleiten Ihre Bestellung.",
+      "email": "E-Mail"
+    },
     "privacy": {
       "marketing": "Habinox darf mich zu meinen Angeboten und zu Neuigkeiten kontaktieren.",
       "marketingOn": "Erlaubt. Sie können dies jederzeit deaktivieren.",

@@ -154,6 +154,18 @@
     "placedOn": "Passée le {date}",
     "open": "Voir la commande {number}",
     "moreProducts": "{name} et {count, plural, one {# autre produit} other {# autres produits}}",
+    "quotes": {
+      "title": "Vos devis",
+      "count": "{count, plural, one {# produit} other {# produits}}",
+      "help": "Ce que vous avez configuré et enregistré dans le panier, avec le prix garanti. Commandez quand vous le souhaitez.",
+      "validUntil": "Prix garanti jusqu’au {date}.",
+      "edit": "Voir et modifier dans le panier"
+    },
+    "help": {
+      "title": "Besoin d’aide ?",
+      "text": "Parlez à l’atelier : nous vous aidons à mesurer, à choisir et à suivre votre commande.",
+      "email": "E-mail"
+    },
     "privacy": {
       "marketing": "Habinox peut me contacter au sujet de mes devis et de ses nouveautés.",
       "marketingOn": "Autorisé. Vous pouvez le désactiver à tout moment.",

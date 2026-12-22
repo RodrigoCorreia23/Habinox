@@ -154,6 +154,18 @@
     "placedOn": "Placed on {date}",
     "open": "View order {number}",
     "moreProducts": "{name} and {count, plural, one {# more product} other {# more products}}",
+    "quotes": {
+      "title": "Your quotes",
+      "count": "{count, plural, one {# product} other {# products}}",
+      "help": "What you configured and saved in your cart, with the price guaranteed. Order whenever you are ready.",
+      "validUntil": "Price guaranteed until {date}.",
+      "edit": "View and change in the cart"
+    },
+    "help": {
+      "title": "Need help?",
+      "text": "Talk to the workshop: we help you measure, choose and follow your order.",
+      "email": "Email"
+    },
     "privacy": {
       "marketing": "Habinox may contact me about my quotes and news.",
       "marketingOn": "Allowed. You can turn this off at any time.",

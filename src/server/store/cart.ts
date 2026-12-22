@@ -10,6 +10,7 @@ import { cartItems, carts, categories, products, quotes } from "@/db/schema";
 import { localize } from "@/lib/localized";
 import { formatDecimal, vatCents } from "@/lib/money";
 import { getSetting, getVatRate } from "@/server/settings";
+import type { Focus } from "@/lib/images";
 import { type ChoiceSummary, priceConfiguration } from "./catalog";
 
 export const CART_COOKIE = "habinox_cart";
@@ -130,6 +131,9 @@ export interface CartLine {
   quantity: number;
   productName: string;
   productUrl: string | null;
+  /** Fotografia principal de hoje do produto (miniatura na conta). */
+  imageUrl: string | null;
+  imageFocus: Focus | null;
   summary: ChoiceSummary[];
   facts: { label: string; value: number }[];
   /** Preço unitário em vigor (o guardado, ou o recalculado se o orçamento expirou). */
@@ -161,6 +165,8 @@ export async function getCartView(cartId: string, locale: string): Promise<CartV
       quote: quotes,
       productSlug: products.slug,
       productArchived: products.archivedAt,
+      imageUrl: products.imageUrl,
+      imageFocus: products.imageFocus,
       categorySlug: categories.slug,
     })
     .from(cartItems)
@@ -172,7 +178,15 @@ export async function getCartView(cartId: string, locale: string): Promise<CartV
 
   const now = Date.now();
   const lines: CartLine[] = [];
-  for (const { item, quote, productSlug, productArchived, categorySlug } of rows) {
+  for (const {
+    item,
+    quote,
+    productSlug,
+    productArchived,
+    imageUrl,
+    imageFocus,
+    categorySlug,
+  } of rows) {
     const snapshot = quote.snapshot as QuoteSnapshot;
     let unitNetCents: number | null = quote.netCents;
     let unitTotalCents: number | null = quote.totalCents;
@@ -201,6 +215,8 @@ export async function getCartView(cartId: string, locale: string): Promise<CartV
       quantity: item.quantity,
       productName: snapshot.productName,
       productUrl: unavailable ? null : `/loja/${categorySlug}/${productSlug}`,
+      imageUrl,
+      imageFocus,
       summary: snapshot.summary,
       facts: snapshot.facts,
       unitNetCents,

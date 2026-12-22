@@ -13,7 +13,10 @@ import { provisionalCategoryPhoto } from "@/lib/provisional-photos";
 import { requireUser } from "@/server/auth/session";
 import { listOrdersForUser } from "@/server/orders/read";
 import { getMarketingConsent } from "@/server/privacy";
+import { getCartView } from "@/server/store/cart";
 import { listStoreCategories } from "@/server/store/catalog";
+import { getCurrentCart } from "@/server/store/current-cart";
+import { HelpAside, QuotesSection } from "./sections";
 import { MarketingToggle } from "./marketing-toggle";
 import { SignOutButton } from "./sign-out-button";
 
@@ -38,6 +41,13 @@ function firstName(name: string, email: string): string | null {
   return first;
 }
 
+/** Colunas da grelha das famílias, para não sobrarem lugares vazios: 1 ocupa a largura,
+ *  2 e 4 em duas colunas, as outras em três. */
+function familyColumns(count: number): string {
+  if (count === 1) return "";
+  return count === 2 || count === 4 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3";
+}
+
 const footerLink =
   "text-night-soft hover:text-amber cursor-pointer underline decoration-night-line-strong underline-offset-4 transition-colors hover:decoration-amber";
 
@@ -51,14 +61,18 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
   const t = await getTranslations("Account");
   const ts = await getTranslations("Shop.order");
   const te = await getTranslations("Email.status");
-  const [orders, marketing] = await Promise.all([
+  const [orders, marketing, cart] = await Promise.all([
     listOrdersForUser(session.user.id),
     getMarketingConsent(session.user.id),
+    getCurrentCart(),
   ]);
+  // Orçamentos guardados: o carrinho da conta, com o preço em vigor de cada linha.
+  const cartView = cart ? await getCartView(cart.id, locale) : null;
+  const cartLines = cartView?.lines ?? [];
   // Conta sem encomendas: as famílias da loja, para começar (só as de cima).
   const families =
     orders.length === 0
-      ? (await listStoreCategories(locale)).filter((c) => !c.parentId).slice(0, 4)
+      ? (await listStoreCategories(locale)).filter((c) => !c.parentId).slice(0, 6)
       : [];
   const name = firstName(session.user.name, session.user.email);
 
@@ -98,168 +112,186 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/conta
       </header>
 
       <div className="mx-auto w-full max-w-[1440px] px-5 md:px-14">
-        <section aria-labelledby="encomendas" className="mt-14 md:mt-20">
-          <div className="flex items-baseline justify-between gap-6">
-            <h2 id="encomendas" className="font-display text-[clamp(32px,4vw,48px)] leading-none">
-              {t("orders")}
-            </h2>
-            {orders.length > 0 && (
-              <p className="text-night-faint shrink-0 font-mono text-sm whitespace-nowrap tabular-nums">
-                {t("ordersCount", { count: orders.length })}
-              </p>
+        <div className="mt-14 grid gap-x-16 gap-y-20 md:mt-20 lg:grid-cols-12">
+          <div className="grid content-start gap-20 lg:col-span-8">
+            {cartLines.length > 0 && cartView && (
+              <QuotesSection lines={cartLines} totalCents={cartView.totalCents} locale={locale} />
             )}
+            <section aria-labelledby="encomendas">
+              <div className="flex items-baseline justify-between gap-6">
+                <h2
+                  id="encomendas"
+                  className="font-display text-[clamp(32px,4vw,48px)] leading-none"
+                >
+                  {t("orders")}
+                </h2>
+                {orders.length > 0 && (
+                  <p className="text-night-faint shrink-0 font-mono text-sm whitespace-nowrap tabular-nums">
+                    {t("ordersCount", { count: orders.length })}
+                  </p>
+                )}
+              </div>
+
+              {orders.length === 0 ? (
+                <div className="mt-8">
+                  <p className="text-night-text text-lg">{t("noOrders")}</p>
+                  <p className="text-night-muted mt-2 max-w-xl leading-relaxed">
+                    {t("noOrdersHelp")}
+                  </p>
+                  {families.length > 0 ? (
+                    <ul className={`mt-10 grid gap-x-6 gap-y-10 ${familyColumns(families.length)}`}>
+                      {families.map((family) => (
+                        <li key={family.id}>
+                          <Link href={`/loja/${family.slug}`} className="group block">
+                            <div className="bg-night-surface relative aspect-[4/3] overflow-hidden">
+                              <Image
+                                src={family.imageUrl ?? provisionalCategoryPhoto(family.slug)}
+                                alt=""
+                                fill
+                                sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw"
+                                className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+                                style={{
+                                  objectPosition: objectPosition(
+                                    family.imageUrl ? family.imageFocus : null,
+                                  ),
+                                }}
+                              />
+                            </div>
+                            <p className="font-display group-hover:text-amber mt-4 flex items-baseline justify-between gap-4 text-2xl transition-colors">
+                              {family.name}
+                              <span
+                                aria-hidden
+                                className="text-night-faint group-hover:text-amber text-base transition-[color,transform] group-hover:translate-x-1"
+                              >
+                                →
+                              </span>
+                            </p>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <Link href="/#familias" className={`${footerLink} mt-6 inline-block text-sm`}>
+                      {t("browse")}
+                    </Link>
+                  )}
+                </div>
+              ) : (
+                <ul className="border-night-line divide-night-line mt-8 divide-y border-y">
+                  {orders.map((order) => {
+                    const [first, ...rest] = order.products;
+                    const productName = first ? localize(first.name, locale) : null;
+                    const current = stageIndex(order.status);
+                    const status = isOrderStatus(order.status)
+                      ? ts(`statuses.${order.status}`)
+                      : order.status;
+                    return (
+                      <li key={order.id}>
+                        <Link
+                          href={`/encomenda/${order.number}`}
+                          aria-label={t("open", { number: order.number })}
+                          className="group grid grid-cols-[72px_1fr] gap-x-5 gap-y-5 py-7 md:grid-cols-[96px_1fr_auto] md:gap-x-8"
+                        >
+                          <div className="bg-night-surface relative aspect-[4/5] w-full self-start overflow-hidden md:row-span-2">
+                            {first?.imageUrl && (
+                              <Image
+                                src={first.imageUrl}
+                                alt=""
+                                fill
+                                sizes="96px"
+                                className="object-cover"
+                                style={{ objectPosition: objectPosition(first.imageFocus) }}
+                              />
+                            )}
+                          </div>
+
+                          <div className="min-w-0 self-center">
+                            <p className="text-night-faint font-mono text-xs tracking-[0.08em]">
+                              {order.number}
+                            </p>
+                            <p className="font-display group-hover:text-amber mt-2 truncate text-xl transition-colors md:text-2xl">
+                              {productName && rest.length > 0
+                                ? t("moreProducts", { name: productName, count: rest.length })
+                                : (productName ?? t("items", { count: order.items }))}
+                            </p>
+                            <p className="text-night-faint mt-1.5 text-sm">
+                              {t("placedOn", { date: dateFormat(locale).format(order.createdAt) })}{" "}
+                              · {t("items", { count: order.items })}
+                            </p>
+                            <p className="mt-3 font-mono text-lg tabular-nums md:hidden">
+                              {money(order.totalCents)}
+                            </p>
+                          </div>
+
+                          {/* Linha de fabrico, como nos emails; fora dela (cancelada, expirada) só o estado. */}
+                          <div className="col-span-2 self-center md:col-span-1 md:col-start-2 md:row-start-2">
+                            {current >= 0 ? (
+                              <ol
+                                aria-label={te("stateLabel", {
+                                  stage: te(`stages.${order.status}`),
+                                })}
+                                className="grid grid-cols-6 gap-1.5"
+                              >
+                                {CUSTOMER_STAGES.map((stage, index) => (
+                                  <li
+                                    key={stage}
+                                    aria-current={index === current ? "step" : undefined}
+                                    className="min-w-0"
+                                  >
+                                    <div
+                                      className={
+                                        index === current
+                                          ? "bg-amber h-0.5"
+                                          : index < current
+                                            ? "bg-night-text h-0.5"
+                                            : "bg-night-line h-0.5"
+                                      }
+                                    />
+                                    <p
+                                      className={`mt-2.5 hidden truncate font-mono text-[10px] tracking-[0.06em] uppercase sm:block ${
+                                        index === current
+                                          ? "text-amber"
+                                          : index < current
+                                            ? "text-night-soft"
+                                            : "text-night-faint"
+                                      }`}
+                                    >
+                                      {te(`stages.${stage}`)}
+                                    </p>
+                                  </li>
+                                ))}
+                              </ol>
+                            ) : null}
+                            {current >= 0 ? (
+                              <p
+                                aria-hidden
+                                className="text-amber mt-2.5 font-mono text-xs tracking-[0.08em] uppercase sm:hidden"
+                              >
+                                {te(`stages.${order.status}`)}
+                              </p>
+                            ) : (
+                              <p className="text-night-muted font-mono text-xs tracking-[0.08em] uppercase">
+                                {status}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="hidden self-center text-right md:col-start-3 md:row-start-1 md:block">
+                            <p className="font-mono text-lg tabular-nums">
+                              {money(order.totalCents)}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
 
-          {orders.length === 0 ? (
-            <div className="mt-8">
-              <p className="text-night-text text-lg">{t("noOrders")}</p>
-              <p className="text-night-muted mt-2 max-w-xl leading-relaxed">{t("noOrdersHelp")}</p>
-              {families.length > 0 ? (
-                <ul className="mt-10 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-                  {families.map((family) => (
-                    <li key={family.id}>
-                      <Link href={`/loja/${family.slug}`} className="group block">
-                        <div className="bg-night-surface relative aspect-[4/3] overflow-hidden">
-                          <Image
-                            src={family.imageUrl ?? provisionalCategoryPhoto(family.slug)}
-                            alt=""
-                            fill
-                            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                            className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
-                            style={{
-                              objectPosition: objectPosition(
-                                family.imageUrl ? family.imageFocus : null,
-                              ),
-                            }}
-                          />
-                        </div>
-                        <p className="font-display group-hover:text-amber mt-4 flex items-baseline justify-between gap-4 text-2xl transition-colors">
-                          {family.name}
-                          <span
-                            aria-hidden
-                            className="text-night-faint group-hover:text-amber text-base transition-[color,transform] group-hover:translate-x-1"
-                          >
-                            →
-                          </span>
-                        </p>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <Link href="/#familias" className={`${footerLink} mt-6 inline-block text-sm`}>
-                  {t("browse")}
-                </Link>
-              )}
-            </div>
-          ) : (
-            <ul className="border-night-line divide-night-line mt-8 divide-y border-y">
-              {orders.map((order) => {
-                const [first, ...rest] = order.products;
-                const productName = first ? localize(first.name, locale) : null;
-                const current = stageIndex(order.status);
-                const status = isOrderStatus(order.status)
-                  ? ts(`statuses.${order.status}`)
-                  : order.status;
-                return (
-                  <li key={order.id}>
-                    <Link
-                      href={`/encomenda/${order.number}`}
-                      aria-label={t("open", { number: order.number })}
-                      className="group grid grid-cols-[72px_1fr] gap-x-5 gap-y-5 py-7 md:grid-cols-[96px_1fr_auto] md:gap-x-8 lg:grid-cols-[96px_minmax(0,1fr)_minmax(0,36rem)_auto]"
-                    >
-                      <div className="bg-night-surface relative aspect-[4/5] w-full self-start overflow-hidden md:row-span-2 lg:row-span-1">
-                        {first?.imageUrl && (
-                          <Image
-                            src={first.imageUrl}
-                            alt=""
-                            fill
-                            sizes="96px"
-                            className="object-cover"
-                            style={{ objectPosition: objectPosition(first.imageFocus) }}
-                          />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 self-center">
-                        <p className="text-night-faint font-mono text-xs tracking-[0.08em]">
-                          {order.number}
-                        </p>
-                        <p className="font-display group-hover:text-amber mt-2 truncate text-xl transition-colors md:text-2xl">
-                          {productName && rest.length > 0
-                            ? t("moreProducts", { name: productName, count: rest.length })
-                            : (productName ?? t("items", { count: order.items }))}
-                        </p>
-                        <p className="text-night-faint mt-1.5 text-sm">
-                          {t("placedOn", { date: dateFormat(locale).format(order.createdAt) })} ·{" "}
-                          {t("items", { count: order.items })}
-                        </p>
-                        <p className="mt-3 font-mono text-lg tabular-nums md:hidden">
-                          {money(order.totalCents)}
-                        </p>
-                      </div>
-
-                      {/* Linha de fabrico, como nos emails; fora dela (cancelada, expirada) só o estado. */}
-                      <div className="col-span-2 self-center md:col-start-2 md:row-start-2 lg:col-span-1 lg:col-start-3 lg:row-start-1">
-                        {current >= 0 ? (
-                          <ol
-                            aria-label={te("stateLabel", { stage: te(`stages.${order.status}`) })}
-                            className="grid grid-cols-6 gap-1.5"
-                          >
-                            {CUSTOMER_STAGES.map((stage, index) => (
-                              <li
-                                key={stage}
-                                aria-current={index === current ? "step" : undefined}
-                                className="min-w-0"
-                              >
-                                <div
-                                  className={
-                                    index === current
-                                      ? "bg-amber h-0.5"
-                                      : index < current
-                                        ? "bg-night-text h-0.5"
-                                        : "bg-night-line h-0.5"
-                                  }
-                                />
-                                <p
-                                  className={`mt-2.5 hidden truncate font-mono text-[10px] tracking-[0.06em] uppercase sm:block ${
-                                    index === current
-                                      ? "text-amber"
-                                      : index < current
-                                        ? "text-night-soft"
-                                        : "text-night-faint"
-                                  }`}
-                                >
-                                  {te(`stages.${stage}`)}
-                                </p>
-                              </li>
-                            ))}
-                          </ol>
-                        ) : null}
-                        {current >= 0 ? (
-                          <p
-                            aria-hidden
-                            className="text-amber mt-2.5 font-mono text-xs tracking-[0.08em] uppercase sm:hidden"
-                          >
-                            {te(`stages.${order.status}`)}
-                          </p>
-                        ) : (
-                          <p className="text-night-muted font-mono text-xs tracking-[0.08em] uppercase">
-                            {status}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="hidden self-center text-right md:col-start-3 md:row-start-1 md:block lg:col-start-4">
-                        <p className="font-mono text-lg tabular-nums">{money(order.totalCents)}</p>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+          <HelpAside />
+        </div>
 
         {/* Privacidade discreta: o contacto comercial é opcional (RGPD, art. 7.º) e
           retira-se aqui tão facilmente como se deu no registo. */}

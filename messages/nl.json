@@ -154,6 +154,18 @@
     "placedOn": "Geplaatst op {date}",
     "open": "Bestelling {number} bekijken",
     "moreProducts": "{name} en {count, plural, one {# ander product} other {# andere producten}}",
+    "quotes": {
+      "title": "Uw offertes",
+      "count": "{count, plural, one {# product} other {# producten}}",
+      "help": "Wat u hebt samengesteld en in de winkelwagen bewaard, met gegarandeerde prijs. Bestel wanneer u wilt.",
+      "validUntil": "Prijs gegarandeerd tot {date}.",
+      "edit": "Bekijken en wijzigen in de winkelwagen"
+    },
+    "help": {
+      "title": "Hulp nodig?",
+      "text": "Praat met de werkplaats: wij helpen u met meten, kiezen en het volgen van uw bestelling.",
+      "email": "E-mail"
+    },
     "privacy": {
       "marketing": "Habinox mag contact met mij opnemen over mijn offertes en nieuws.",
       "marketingOn": "Toegestaan. U kunt dit op elk moment uitschakelen.",

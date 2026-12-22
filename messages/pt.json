@@ -154,6 +154,18 @@
     "placedOn": "Feita a {date}",
     "open": "Ver encomenda {number}",
     "moreProducts": "{name} e mais {count, plural, one {# produto} other {# produtos}}",
+    "quotes": {
+      "title": "Os seus orçamentos",
+      "count": "{count, plural, one {# produto} other {# produtos}}",
+      "help": "O que configurou e guardou no carrinho, com o preço garantido. Pode encomendar quando quiser.",
+      "validUntil": "Preço garantido até {date}.",
+      "edit": "Ver e alterar no carrinho"
+    },
+    "help": {
+      "title": "Precisa de ajuda?",
+      "text": "Fale com a oficina: ajudamos a medir, a escolher e a acompanhar a sua encomenda.",
+      "email": "Email"
+    },
     "privacy": {
       "marketing": "A Habinox pode contactar-me sobre os meus orçamentos e novidades.",
       "marketingOn": "Autorizado. Pode desligar quando quiser.",
