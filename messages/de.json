@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "Mein Konto",
+    "greeting": "Hallo, {name}.",
+    "greetingNoName": "Hallo.",
     "signedInAs": "Angemeldet als {email}",
     "signOut": "Abmelden",
     "orders": "Meine Bestellungen",
+    "ordersCount": "{count, plural, one {# Bestellung} other {# Bestellungen}}",
     "noOrders": "Sie haben noch keine Bestellung aufgegeben.",
+    "noOrdersHelp": "Wählen Sie, was gefertigt werden soll, geben Sie die Maße ein und sehen Sie sofort den Preis.",
     "browse": "Zum Shop",
     "items": "{count, plural, one {# Artikel} other {# Artikel}}",
     "placedOn": "Aufgegeben am {date}",
     "open": "Bestellung {number} ansehen",
+    "moreProducts": "{name} und {count, plural, one {# weiteres Produkt} other {# weitere Produkte}}",
     "privacy": {
-      "title": "Datenschutz",
       "marketing": "Habinox darf mich zu meinen Angeboten und zu Neuigkeiten kontaktieren.",
       "marketingOn": "Erlaubt. Sie können dies jederzeit deaktivieren.",
       "marketingOff": "Nicht erlaubt: Sie erhalten nur die E-Mails zu Ihren Bestellungen.",
       "saving": "Wird gespeichert…",
-      "erase": "Um Ihr Konto zu löschen, schreiben Sie an <mail>{email}</mail>. Bestellungen werden für die gesetzlich vorgeschriebene Frist aufbewahrt (Rechnungsstellung); alles andere wird gelöscht. Mehr dazu in der <policy>Datenschutzerklärung</policy>.",
-      "eraseSubject": "Mein Konto löschen"
+      "erase": "Um Ihr Konto zu löschen, schreiben Sie an <mail>{email}</mail>. Bestellungen werden für die gesetzlich vorgeschriebene Frist aufbewahrt (Rechnungsstellung); alles andere wird gelöscht.",
+      "eraseSubject": "Mein Konto löschen",
+      "preferences": "Kontakteinstellungen",
+      "eraseTitle": "Konto löschen",
+      "policy": "Datenschutzerklärung"
     }
   },
   "NotFound": {

@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "Mon compte",
+    "greeting": "Bonjour, {name}.",
+    "greetingNoName": "Bonjour.",
     "signedInAs": "Connecté en tant que {email}",
     "signOut": "Se déconnecter",
     "orders": "Mes commandes",
+    "ordersCount": "{count, plural, one {# commande} other {# commandes}}",
     "noOrders": "Vous n’avez encore passé aucune commande.",
+    "noOrdersHelp": "Choisissez ce que vous voulez faire fabriquer, indiquez les mesures et voyez le prix immédiatement.",
     "browse": "Voir la boutique",
     "items": "{count, plural, one {# article} other {# articles}}",
     "placedOn": "Passée le {date}",
     "open": "Voir la commande {number}",
+    "moreProducts": "{name} et {count, plural, one {# autre produit} other {# autres produits}}",
     "privacy": {
-      "title": "Confidentialité",
       "marketing": "Habinox peut me contacter au sujet de mes devis et de ses nouveautés.",
       "marketingOn": "Autorisé. Vous pouvez le désactiver à tout moment.",
       "marketingOff": "Non autorisé : vous ne recevez que les e-mails liés à vos commandes.",
       "saving": "Enregistrement…",
-      "erase": "Pour supprimer votre compte, écrivez à <mail>{email}</mail>. Les commandes sont conservées pendant la durée exigée par la loi (facturation) ; le reste est supprimé. Plus de détails dans la <policy>politique de confidentialité</policy>.",
-      "eraseSubject": "Supprimer mon compte"
+      "erase": "Pour supprimer votre compte, écrivez à <mail>{email}</mail>. Les commandes sont conservées pendant la durée exigée par la loi (facturation) ; le reste est supprimé.",
+      "eraseSubject": "Supprimer mon compte",
+      "preferences": "Préférences de contact",
+      "eraseTitle": "Supprimer le compte",
+      "policy": "Politique de confidentialité"
     }
   },
   "NotFound": {

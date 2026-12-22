@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "My account",
+    "greeting": "Hello, {name}.",
+    "greetingNoName": "Hello.",
     "signedInAs": "Signed in as {email}",
     "signOut": "Sign out",
     "orders": "My orders",
+    "ordersCount": "{count, plural, one {# order} other {# orders}}",
     "noOrders": "You have not placed any orders yet.",
+    "noOrdersHelp": "Choose what you want made, enter the measurements and see the price straight away.",
     "browse": "Browse the shop",
     "items": "{count, plural, one {# item} other {# items}}",
     "placedOn": "Placed on {date}",
     "open": "View order {number}",
+    "moreProducts": "{name} and {count, plural, one {# more product} other {# more products}}",
     "privacy": {
-      "title": "Privacy",
       "marketing": "Habinox may contact me about my quotes and news.",
       "marketingOn": "Allowed. You can turn this off at any time.",
       "marketingOff": "Not allowed: you only receive emails about your orders.",
       "saving": "Saving…",
-      "erase": "To delete your account, write to <mail>{email}</mail>. Orders are kept for the period required by law (invoicing); everything else is deleted. More details in the <policy>privacy policy</policy>.",
-      "eraseSubject": "Delete my account"
+      "erase": "To delete your account, write to <mail>{email}</mail>. Orders are kept for the period required by law (invoicing); everything else is deleted.",
+      "eraseSubject": "Delete my account",
+      "preferences": "Contact preferences",
+      "eraseTitle": "Delete account",
+      "policy": "Privacy policy"
     }
   },
   "NotFound": {

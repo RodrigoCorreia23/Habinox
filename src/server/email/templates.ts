@@ -10,6 +10,7 @@ import { intlLocale } from "@/i18n/locales";
 import type { Address } from "@/lib/address";
 import { type ContentLocale, isContentLocale } from "@/lib/localized";
 import { formatEuros } from "@/lib/money";
+import { CUSTOMER_STAGES, stageIndex } from "@/lib/orders/state";
 import { fractionToPercent } from "@/lib/percent";
 import de from "../../../messages/de.json";
 import en from "../../../messages/en.json";
@@ -420,15 +421,7 @@ export function newOrderNoticeMessage(
 
 // ── Estados ────────────────────────────────────────────────────────────────
 
-/** A linha de fabrico que o cliente vê: as etapas por onde passa a encomenda. */
-const STAGES = [
-  "pending_payment",
-  "paid",
-  "in_production",
-  "ready",
-  "shipped",
-  "delivered",
-] as const;
+const STAGES = CUSTOMER_STAGES;
 
 const STATUS_WITH_COPY = [
   "paid",
@@ -441,7 +434,7 @@ const STATUS_WITH_COPY = [
 ] as const;
 
 function productionLine(status: string, { t }: Tr) {
-  const current = STAGES.findIndex((stage) => stage === status);
+  const current = stageIndex(status);
   if (current < 0) return "";
   const cells = STAGES.map((stage, index) => {
     const color = index === current ? C.amber : index < current ? C.text : C.line;

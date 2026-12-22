@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "Mijn account",
+    "greeting": "Hallo, {name}.",
+    "greetingNoName": "Hallo.",
     "signedInAs": "Ingelogd als {email}",
     "signOut": "Uitloggen",
     "orders": "Mijn bestellingen",
+    "ordersCount": "{count, plural, one {# bestelling} other {# bestellingen}}",
     "noOrders": "U hebt nog geen bestelling geplaatst.",
+    "noOrdersHelp": "Kies wat u wilt laten maken, vul de maten in en zie meteen de prijs.",
     "browse": "Naar de winkel",
     "items": "{count, plural, one {# artikel} other {# artikelen}}",
     "placedOn": "Geplaatst op {date}",
     "open": "Bestelling {number} bekijken",
+    "moreProducts": "{name} en {count, plural, one {# ander product} other {# andere producten}}",
     "privacy": {
-      "title": "Privacy",
       "marketing": "Habinox mag contact met mij opnemen over mijn offertes en nieuws.",
       "marketingOn": "Toegestaan. U kunt dit op elk moment uitschakelen.",
       "marketingOff": "Niet toegestaan: u ontvangt alleen de e-mails over uw bestellingen.",
       "saving": "Bezig met opslaan…",
-      "erase": "Om uw account te verwijderen, schrijft u naar <mail>{email}</mail>. Bestellingen worden bewaard zolang de wet dat verplicht (facturatie); de rest wordt verwijderd. Meer informatie in het <policy>privacybeleid</policy>.",
-      "eraseSubject": "Mijn account verwijderen"
+      "erase": "Om uw account te verwijderen, schrijft u naar <mail>{email}</mail>. Bestellingen worden bewaard zolang de wet dat verplicht (facturatie); de rest wordt verwijderd.",
+      "eraseSubject": "Mijn account verwijderen",
+      "preferences": "Contactvoorkeuren",
+      "eraseTitle": "Account verwijderen",
+      "policy": "Privacybeleid"
     }
   },
   "NotFound": {

@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "Il mio account",
+    "greeting": "Buongiorno, {name}.",
+    "greetingNoName": "Buongiorno.",
     "signedInAs": "Accesso effettuato come {email}",
     "signOut": "Esci",
     "orders": "I miei ordini",
+    "ordersCount": "{count, plural, one {# ordine} other {# ordini}}",
     "noOrders": "Non ha ancora effettuato ordini.",
+    "noOrdersHelp": "Scelga cosa vuole far realizzare, indichi le misure e veda subito il prezzo.",
     "browse": "Vedi il negozio",
     "items": "{count, plural, one {# articolo} other {# articoli}}",
     "placedOn": "Effettuato il {date}",
     "open": "Vedi ordine {number}",
+    "moreProducts": "{name} e {count, plural, one {# altro prodotto} other {# altri prodotti}}",
     "privacy": {
-      "title": "Privacy",
       "marketing": "Habinox può contattarmi in merito ai miei preventivi e alle novità.",
       "marketingOn": "Autorizzato. Può disattivarlo quando vuole.",
       "marketingOff": "Non autorizzato: riceve solo le email relative ai Suoi ordini.",
       "saving": "Salvataggio…",
-      "erase": "Per eliminare il Suo account, scriva a <mail>{email}</mail>. Gli ordini vengono conservati per il periodo previsto dalla legge (fatturazione); il resto viene eliminato. Maggiori dettagli nell’<policy>informativa sulla privacy</policy>.",
-      "eraseSubject": "Eliminare il mio account"
+      "erase": "Per eliminare il Suo account, scriva a <mail>{email}</mail>. Gli ordini vengono conservati per il periodo previsto dalla legge (fatturazione); il resto viene eliminato.",
+      "eraseSubject": "Eliminare il mio account",
+      "preferences": "Preferenze di contatto",
+      "eraseTitle": "Eliminare l’account",
+      "policy": "Informativa sulla privacy"
     }
   },
   "NotFound": {

@@ -1,6 +1,6 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
-import { orderItems, orders } from "@/db/schema";
+import { orderItems, orders, products } from "@/db/schema";
 
 /** Encomenda pelo número, só se pertencer ao utilizador (senão null, como se não existisse). */
 export async function getOrderForUser(number: string, userId: string) {
@@ -17,7 +17,11 @@ export async function getOrderForUser(number: string, userId: string) {
   return { order, items };
 }
 
-/** Encomendas do cliente, da mais recente para a mais antiga. */
+/**
+ * Encomendas do cliente, da mais recente para a mais antiga, com os produtos de
+ * cada uma (nome e fotografia principal de hoje, pela ordem da encomenda) para a
+ * lista da conta. O preço e o estado vêm da encomenda, nunca do catálogo.
+ */
 export async function listOrdersForUser(userId: string) {
   const rows = await db
     .select({
@@ -26,10 +30,34 @@ export async function listOrdersForUser(userId: string) {
       status: orders.status,
       totalCents: orders.totalCents,
       createdAt: orders.createdAt,
-      items: sql<number>`(select coalesce(sum(oi.quantity), 0)::int from order_items oi where oi.order_id = "orders"."id")`,
     })
     .from(orders)
     .where(eq(orders.userId, userId))
     .orderBy(desc(orders.createdAt));
-  return rows;
+  if (rows.length === 0) return [];
+  const items = await db
+    .select({
+      orderId: orderItems.orderId,
+      quantity: orderItems.quantity,
+      name: products.name,
+      imageUrl: products.imageUrl,
+      imageFocus: products.imageFocus,
+    })
+    .from(orderItems)
+    .innerJoin(products, eq(products.id, orderItems.productId))
+    .where(
+      inArray(
+        orderItems.orderId,
+        rows.map((row) => row.id),
+      ),
+    )
+    .orderBy(asc(orderItems.position));
+  return rows.map((row) => {
+    const own = items.filter((item) => item.orderId === row.id);
+    return {
+      ...row,
+      items: own.reduce((sum, item) => sum + item.quantity, 0),
+      products: own.map(({ name, imageUrl, imageFocus }) => ({ name, imageUrl, imageFocus })),
+    };
+  });
 }

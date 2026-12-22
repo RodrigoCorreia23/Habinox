@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "A minha conta",
+    "greeting": "Olá, {name}.",
+    "greetingNoName": "Olá.",
     "signedInAs": "Sessão iniciada como {email}",
     "signOut": "Terminar sessão",
     "orders": "As minhas encomendas",
+    "ordersCount": "{count, plural, one {# encomenda} other {# encomendas}}",
     "noOrders": "Ainda não fez nenhuma encomenda.",
+    "noOrdersHelp": "Escolha o que quer fabricar, indique as medidas e veja o preço na hora.",
     "browse": "Ver a loja",
     "items": "{count, plural, one {# artigo} other {# artigos}}",
     "placedOn": "Feita a {date}",
     "open": "Ver encomenda {number}",
+    "moreProducts": "{name} e mais {count, plural, one {# produto} other {# produtos}}",
     "privacy": {
-      "title": "Privacidade",
       "marketing": "A Habinox pode contactar-me sobre os meus orçamentos e novidades.",
       "marketingOn": "Autorizado. Pode desligar quando quiser.",
       "marketingOff": "Não autorizado: só recebe os emails das suas encomendas.",
       "saving": "A guardar…",
-      "erase": "Para apagar a sua conta, escreva para <mail>{email}</mail>. As encomendas ficam guardadas durante o prazo que a lei obriga (faturação); o resto é apagado. Mais detalhes na <policy>política de privacidade</policy>.",
-      "eraseSubject": "Apagar a minha conta"
+      "erase": "Para apagar a sua conta, escreva para <mail>{email}</mail>. As encomendas ficam guardadas durante o prazo que a lei obriga (faturação); o resto é apagado.",
+      "eraseSubject": "Apagar a minha conta",
+      "preferences": "Preferências de contacto",
+      "eraseTitle": "Apagar a conta",
+      "policy": "Política de privacidade"
     }
   },
   "NotFound": {

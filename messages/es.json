@@ -141,22 +141,29 @@
   },
   "Account": {
     "title": "Mi cuenta",
+    "greeting": "Hola, {name}.",
+    "greetingNoName": "Hola.",
     "signedInAs": "Sesión iniciada como {email}",
     "signOut": "Cerrar sesión",
     "orders": "Mis pedidos",
+    "ordersCount": "{count, plural, one {# pedido} other {# pedidos}}",
     "noOrders": "Todavía no ha hecho ningún pedido.",
+    "noOrdersHelp": "Elija lo que quiere fabricar, indique las medidas y vea el precio al momento.",
     "browse": "Ver la tienda",
     "items": "{count, plural, one {# artículo} other {# artículos}}",
     "placedOn": "Realizado el {date}",
     "open": "Ver pedido {number}",
+    "moreProducts": "{name} y {count, plural, one {# producto más} other {# productos más}}",
     "privacy": {
-      "title": "Privacidad",
       "marketing": "Habinox puede contactarme sobre mis presupuestos y novedades.",
       "marketingOn": "Autorizado. Puede desactivarlo cuando quiera.",
       "marketingOff": "No autorizado: solo recibe los correos de sus pedidos.",
       "saving": "Guardando…",
-      "erase": "Para eliminar su cuenta, escriba a <mail>{email}</mail>. Los pedidos se conservan durante el plazo que exige la ley (facturación); el resto se elimina. Más detalles en la <policy>política de privacidad</policy>.",
-      "eraseSubject": "Eliminar mi cuenta"
+      "erase": "Para eliminar su cuenta, escriba a <mail>{email}</mail>. Los pedidos se conservan durante el plazo que exige la ley (facturación); el resto se elimina.",
+      "eraseSubject": "Eliminar mi cuenta",
+      "preferences": "Preferencias de contacto",
+      "eraseTitle": "Eliminar la cuenta",
+      "policy": "Política de privacidad"
     }
   },
   "NotFound": {

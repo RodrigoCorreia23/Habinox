@@ -22,6 +22,21 @@ export const ORDER_STATUSES = [
 
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
+/** A linha de fabrico que o cliente vê (conta e emails): as etapas por onde passa a encomenda. */
+export const CUSTOMER_STAGES = [
+  "pending_payment",
+  "paid",
+  "in_production",
+  "ready",
+  "shipped",
+  "delivered",
+] as const satisfies readonly OrderStatus[];
+
+/** Posição da encomenda na linha de fabrico; -1 se saiu dela (cancelada, expirada). */
+export function stageIndex(status: string): number {
+  return (CUSTOMER_STAGES as readonly string[]).indexOf(status);
+}
+
 const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   pending_payment: ["paid", "cancelled", "expired"],
   paid: ["in_production", "cancelled"],
