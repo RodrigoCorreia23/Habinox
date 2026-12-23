@@ -243,18 +243,19 @@ export function Configurator({
       <div className="lg:col-span-7">
         <div className="lg:sticky lg:top-8">
           {views.length > 1 && (
-            <div role="group" aria-label={t("viewLabel")} className="mb-4 flex flex-wrap gap-2">
+            // Separadores discretos: etiqueta mono, a vista aberta sublinhada a âmbar.
+            <div
+              role="group"
+              aria-label={t("viewLabel")}
+              className="border-night-line mb-4 flex gap-7 border-b"
+            >
               {views.map((option) => (
                 <button
                   key={option}
                   type="button"
                   aria-pressed={shown === option}
                   onClick={() => setView(option)}
-                  className={`min-h-11 rounded-full border px-5 text-sm transition-colors ${
-                    shown === option
-                      ? "bg-night-text text-night border-night-text"
-                      : "border-night-line-strong text-night-soft hover:text-night-text"
-                  }`}
+                  className="text-night-faint hover:text-night-soft aria-pressed:text-night-text aria-pressed:after:bg-amber focus-visible:outline-night-text relative -mb-px min-h-11 font-mono text-xs tracking-[0.08em] uppercase transition-colors outline-offset-3 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:transition-colors focus-visible:outline-2"
                 >
                   {t(VIEW_LABELS[option])}
                 </button>

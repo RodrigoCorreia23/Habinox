@@ -35,3 +35,34 @@ export function useReducedMotion() {
     no,
   );
 }
+
+const COARSE = "(pointer: coarse)";
+/** O ponteiro principal é o dedo (ecrã tátil). */
+export function useCoarsePointer() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const query = matchMedia(COARSE);
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
+    },
+    () => matchMedia(COARSE).matches,
+    no,
+  );
+}
+
+/** Este elemento está em ecrã inteiro. */
+export function useFullscreen(element: () => Element | null) {
+  return useSyncExternalStore(
+    (onChange) => {
+      document.addEventListener("fullscreenchange", onChange);
+      return () => document.removeEventListener("fullscreenchange", onChange);
+    },
+    () => document.fullscreenElement !== null && document.fullscreenElement === element(),
+    no,
+  );
+}
+
+/** O browser deixa pôr elementos em ecrã inteiro (o Safari do iPhone não deixa). */
+export function useFullscreenEnabled() {
+  return useSyncExternalStore(never, () => document.fullscreenEnabled, no);
+}
