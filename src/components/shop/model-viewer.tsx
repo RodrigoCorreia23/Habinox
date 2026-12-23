@@ -264,6 +264,8 @@ export default function ModelViewer({
   const coarse = useCoarsePointer();
   const fullscreen = useFullscreen(() => figureRef.current);
   const canFullscreen = useFullscreenEnabled();
+  // A carregar, o canto de baixo é da percentagem: a dica só aparece depois.
+  const loading = useProgress((state) => state.active);
   const rotating = spin && !reducedMotion;
   const toggleFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
@@ -335,11 +337,11 @@ export default function ModelViewer({
         </Canvas>
         <Loading />
       </ViewerBoundary>
-      {/* Dica de uso: some ao primeiro toque no modelo. */}
+      {/* Dica de uso: aparece quando o modelo chega e some ao primeiro toque. */}
       <p
         aria-hidden
         className={`text-night-faint pointer-events-none absolute bottom-4 left-4 hidden max-w-[50%] font-mono text-xs tracking-[0.08em] uppercase transition-opacity duration-500 sm:block ${
-          touched ? "opacity-0" : "opacity-100"
+          touched || loading ? "opacity-0" : "opacity-100"
         }`}
       >
         {t(coarse ? "viewerHintTouch" : "viewerHint")}
